@@ -341,22 +341,26 @@ function DictionaryPage() {
               끝까지 올라가지 않게(사용자 요청). 바탕을 칠해 밑으로 지나가는 목록을 가린다. 넓은 화면은
               왼쪽 칸 전체가 붙박이라 필요 없다. */}
           <div className="sticky top-0 z-10 -mx-4 mt-2 bg-white px-4 py-2 sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:mt-0 lg:shrink-0 lg:px-0 lg:py-0">
-            <input
-              ref={inputRef}
-              defaultValue=""
-              onFocus={() => setShowSuggestions(true)}
-              onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
-              onKeyDown={handleKeyDown}
-              placeholder="한자 / 가나 / 로마자 / 한국어 뜻으로 검색 (예: 물)"
-              className="w-full rounded-2xl border-2 border-gray-100 px-4 py-3 font-ja text-lg shadow-sm focus:border-primary/40 focus:outline-none"
-            />
+            {/* 자동완성 목록(absolute w-full)의 기준을 입력창 폭으로 묶는다. 없으면 바깥의 sticky 줄(-mx-4 px-4)이
+                기준이 되어, 목록이 그 줄 폭만큼 넓어진 채 안쪽 여백에서 시작해 화면 오른쪽으로 넘쳤다. */}
+            <div className="relative">
+              <input
+                ref={inputRef}
+                defaultValue=""
+                onFocus={() => setShowSuggestions(true)}
+                onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
+                onKeyDown={handleKeyDown}
+                placeholder="한자 / 가나 / 로마자 / 한국어 뜻으로 검색 (예: 물)"
+                className="w-full rounded-2xl border-2 border-gray-100 px-4 py-3 font-ja text-lg shadow-sm focus:border-primary/40 focus:outline-none"
+              />
 
-            {/* 회화·작문의 자동완성과 같은 목록이다 — 줄바꿈 처리 같은 모양을 한 곳에서 고치려고. */}
-            <JapaneseSuggestionList
-              suggestions={showSuggestions && query ? suggestions : []}
-              activeIndex={activeIndex}
-              onSelect={goToWord}
-            />
+              {/* 회화·작문의 자동완성과 같은 목록이다 — 줄바꿈 처리 같은 모양을 한 곳에서 고치려고. */}
+              <JapaneseSuggestionList
+                suggestions={showSuggestions && query ? suggestions : []}
+                activeIndex={activeIndex}
+                onSelect={goToWord}
+              />
+            </div>
           </div>
 
           {committedQuery && (
