@@ -68,7 +68,9 @@ function KanjiDetailSheet({
           onClick={onClose}
         >
           <motion.div
-            className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-6 sm:rounded-3xl"
+            // 내용이 늘 화면보다 길어서 85%에서 멈추지 않고 거의 끝까지 키운다(index.css의 data-sheet-tall).
+            data-sheet-tall
+            className="max-h-[calc(100svh-1.5rem)] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-6 sm:rounded-3xl"
             initial={{ y: 40, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 40, opacity: 0 }}

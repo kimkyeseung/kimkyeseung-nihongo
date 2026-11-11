@@ -175,6 +175,17 @@ html[data-scroll-locked] :is(main, .overflow-y-auto, .overflow-auto):not([data-m
 [data-modal] > [class*="max-h-"] {
   max-height: calc(var(--app-height, 100svh) * 0.85);
 }
+/* 내용이 늘 화면보다 긴 시트(한자 상세 — 획순·읽기·관련 한자·활용 단어)는 85%에서 멈추면 위에 빈 막이 남은 채
+   안에서만 스크롤된다(사용자 보고). 이런 시트는 `data-sheet-tall`을 붙여 거의 끝까지 키운다 — 폰은 위에 막을 조금만
+   남기고(시트라는 게 보이고 눌러서 닫을 자리), 가운데 뜨는 넓은 화면은 위아래 여백을 둔다. */
+[data-modal] > [data-sheet-tall] {
+  max-height: calc(var(--app-height, 100svh) - 1.5rem);
+}
+@media (min-width: 40rem) {
+  [data-modal] > [data-sheet-tall] {
+    max-height: calc(var(--app-height, 100svh) - 3rem);
+  }
+}
 
 /* 화면 키보드가 떠 있는 동안 하단 네비를 숨긴다(appViewport.ts의 isKeyboardOpen). */
 html[data-keyboard] .app-nav {
