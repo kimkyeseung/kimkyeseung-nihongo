@@ -19,6 +19,9 @@ import type { WordEntry } from "../types/dictionary";
 
 const AD_AFTER_RESULT = 5;
 
+/** 검색하기 전에 치던 글자의 기록 칸 표시(주소는 `/dictionary` 그대로). */
+const DRAFT_STATE = { dictionaryDraft: true };
+
 function ResultRow({ entry, onClick }: { entry: WordEntry; onClick: () => void }) {
   return (
     <button
@@ -104,6 +107,12 @@ function DictionaryPage() {
     el.value = useDictionaryView.getState().query;
     bind(el, { IMEMode: "toHiragana" });
     const handleInput = () => {
+      // 빈 사전에서 치기 시작했다 — 기록에 한 칸 쌓아서, 뒤로가기가 사전을 벗어나지 않고 이 글자만
+      // 지우게 한다(아래 "사전의 방문 기록" 주석).
+      if (el.value.trim() && onEmptyEntryRef.current) {
+        onEmptyEntryRef.current = false;
+        navigate("/dictionary", { state: DRAFT_STATE });
+      }
       setQuery(el.value);
       setShowSuggestions(true);
       setActiveIndex(-1);
@@ -113,7 +122,7 @@ function DictionaryPage() {
       unbind(el);
       el.removeEventListener("input", handleInput);
     };
-  }, [setQuery]);
+  }, [setQuery, navigate]);
 
   const debouncedQuery = useDebouncedValue(query, 200);
   const suggestions = useMemo(() => searchDictionary(debouncedQuery, 8), [debouncedQuery]);
@@ -138,36 +147,65 @@ function DictionaryPage() {
   const panelWordId = useDictionaryView((s) => s.panelWordId);
   const setPanelWordId = useDictionaryView((s) => s.setPanelWordId);
 
-  // 검색을 주소와 맞춘다 — 예전엔 검색이 방문 기록에 안 남아서, 최근 검색을 누른 뒤 뒤로가기를 하면
-  // 사전을 벗어나 그 전 페이지로 갔다(실제로 보고받았다). `q`가 있으면 그 검색을 띄우고, 뒤로가기로 `q`가
-  // 사라지면 빈 사전으로 돌아간다. 탭 이동·단어 상세에서 돌아와 `q`가 없으면 남아 있던 검색을 주소에 적는다 —
-  // 그래야 다음 검색에서 뒤로가기로 이 검색에 돌아온다.
+  // **사전의 방문 기록은 한 가지 규칙을 따른다 — 입력창에 글자가 있는 화면 밑에는 항상 빈 사전이 있다.**
+  // 그래서 검색어가 보이는 화면에서 뒤로가기를 하면 사전을 벗어나지 않고 빈 사전으로 내려온다(사용자 요청).
+  // - 검색한 화면은 주소(`?q=`)에 싣는다. 예전엔 기록에 안 남아서 뒤로가기가 사전 밖으로 나갔다.
+  // - 검색하기 전에 치기만 한 글자도 기록 한 칸이다(`DRAFT_STATE` — 주소는 그대로 `/dictionary`). 치기
+  //   시작할 때 한 칸 쌓고, 그 자리에서 검색하면 그 칸을 검색으로 바꾼다(replace) — 두 번 눌러야 빠지지 않게.
+  // - 탭·링크로 빈 `/dictionary`에 왔는데 남아 있던 검색이 있으면 그 위에 한 칸 **쌓는다**(push). 예전엔
+  //   갈아끼워서(replace) 그 밑에 빈 사전이 없었고, 검색어가 채워진 채 뒤로가기를 하면 사전을 벗어났다.
+  // - 뒤로가기(POP)로 온 빈 `/dictionary`는 그 칸이 뜻하는 대로 비운다. 칸마다(key) 한 번만 처리한다.
   const [searchParams] = useSearchParams();
   const urlQuery = searchParams.get("q");
   const urlWordId = searchParams.get("w");
   const navigationType = useNavigationType();
-  const { pathname } = useLocation();
-  const previousUrlQuery = useRef<string | null>(null);
+  const location = useLocation();
+  const { pathname } = location;
+  const isDraftEntry = (location.state as { dictionaryDraft?: unknown } | null)?.dictionaryDraft === true;
+  // 지금 칸이 "검색어 없는 빈 사전"인지 — 여기서 치기 시작하면 위에 칸을 하나 쌓는다.
+  const onEmptyEntry = pathname === "/dictionary" && !urlQuery && !isDraftEntry;
+  // 지금 칸이 "검색 전에 치던 칸"인지 — 여기서 검색하면 이 칸을 갈아끼운다.
+  const replaceOnSearch = isDraftEntry && !urlQuery;
+  const onEmptyEntryRef = useRef(onEmptyEntry);
+  onEmptyEntryRef.current = onEmptyEntry;
+  const handledKey = useRef<string | null>(null);
   useEffect(() => {
     // 전환 애니메이션 동안 나가는 이 화면도 새 주소를 본다. 거르지 않으면 단어 상세로 가는 순간 검색어를
     // 주소에 적으려고 사전으로 도로 끌고 온다(실제로 그랬다).
     if (pathname !== "/dictionary") return;
-    const previous = previousUrlQuery.current;
-    previousUrlQuery.current = urlQuery;
+    // 같은 칸을 두 번 처리하지 않는다(StrictMode의 두 번 실행에 push가 두 번 쌓이지 않게).
+    if (handledKey.current === location.key) return;
+    handledKey.current = location.key;
     if (urlQuery) {
       setCommittedQuery(urlQuery);
       setPanelWordId(urlWordId);
-      // 앞으로 갈 때는 입력창을 건드리지 않는다 — 학습자가 친 글자를 고른 단어로 바꾸지 않게(goToWord 주석).
-      if (navigationType !== "PUSH") setInputValue(urlQuery);
-    } else if (previous && navigationType === "POP") {
+      // 뒤로/앞으로 왔을 때만 입력창을 그 칸의 검색어로 되돌린다. 앞으로 갈 때·패널 단어만 바꿀 때(replace)는
+      // 건드리지 않는다 — 학습자가 친 글자를 고른 단어로 바꾸지 않게(goToWord 주석).
+      if (navigationType === "POP") setInputValue(urlQuery);
+      return;
+    }
+    if (isDraftEntry) return; // 치던 글자는 store에 그대로 있다.
+    if (navigationType === "POP") {
       setCommittedQuery("");
       setPanelWordId(null);
       setInputValue("");
-    } else {
-      const remembered = useDictionaryView.getState().committedQuery;
-      if (remembered) navigate(dictionaryPath(remembered), { replace: true });
+      return;
     }
-  }, [pathname, urlQuery, urlWordId, navigationType, navigate, setCommittedQuery, setInputValue, setPanelWordId]);
+    const { committedQuery: remembered, query: draft } = useDictionaryView.getState();
+    if (remembered) navigate(dictionaryPath(remembered));
+    else if (draft.trim()) navigate("/dictionary", { state: DRAFT_STATE });
+  }, [
+    pathname,
+    location.key,
+    urlQuery,
+    urlWordId,
+    isDraftEntry,
+    navigationType,
+    navigate,
+    setCommittedQuery,
+    setInputValue,
+    setPanelWordId,
+  ]);
 
   const goToWord = useCallback(
     (entry: WordEntry) => {
@@ -181,13 +219,13 @@ function DictionaryPage() {
       setCommittedQuery(listQuery);
       if (isWide) {
         setPanelWordId(entry.id);
-        navigate(dictionaryPath(listQuery, entry.id));
+        navigate(dictionaryPath(listQuery, entry.id), { replace: replaceOnSearch || listQuery === urlQuery });
         return;
       }
       const { to, state } = wordLink(entry.id);
       navigate(to, { state });
     },
-    [addRecent, isWide, navigate, query, setCommittedQuery, setPanelWordId, wordLink]
+    [addRecent, isWide, navigate, query, replaceOnSearch, setCommittedQuery, setPanelWordId, urlQuery, wordLink]
   );
 
   const commitSearch = useCallback(
@@ -198,9 +236,11 @@ function DictionaryPage() {
       // 새로 검색하면 패널은 새 결과의 첫 단어로 간다(넓은 화면).
       setPanelWordId(null);
       setShowSuggestions(false);
-      navigate(dictionaryPath(term.trim()));
+      // 치던 칸에서 검색했으면 그 칸을 검색으로 바꾼다. 같은 검색을 또 눌렀으면 칸을 더 쌓지 않는다
+      // (뒤로가기가 같은 화면에서 헛돌지 않게).
+      navigate(dictionaryPath(term.trim()), { replace: replaceOnSearch || term.trim() === urlQuery });
     },
-    [addRecent, navigate, setCommittedQuery, setPanelWordId]
+    [addRecent, navigate, replaceOnSearch, setCommittedQuery, setPanelWordId, urlQuery]
   );
 
   function handleKeyDown(e: KeyboardEvent<HTMLInputElement>) {
@@ -233,6 +273,16 @@ function DictionaryPage() {
   }, [panelWordId, results]);
   const panelIndex = panelEntry ? results.findIndex((r) => r.id === panelEntry.id) : -1;
 
+  // 넓은 화면에서 목록 줄을 누르거나 ↑/↓로 옮기기 — 기록은 쌓지 않고(고르는 것이지 이동이 아니다) 주소의
+  // `w`만 갈아끼운다. 예전엔 주소를 안 바꿔서 새로고침·뒤로가기 뒤에 패널이 처음 고른 단어로 되돌아갔다.
+  const showInPanel = useCallback(
+    (id: string) => {
+      setPanelWordId(id);
+      if (committedQuery) navigate(dictionaryPath(committedQuery, id), { replace: true, state: location.state });
+    },
+    [committedQuery, location.state, navigate, setPanelWordId]
+  );
+
   // ↑/↓로 목록을 옮긴다(넓은 화면, 입력창 밖에서만 — 입력창의 ↑/↓는 자동완성 몫이다).
   useEffect(() => {
     if (!isWide || results.length === 0) return;
@@ -242,11 +292,11 @@ function DictionaryPage() {
       if (document.querySelector("[data-modal]")) return;
       e.preventDefault();
       const next = results[Math.min(Math.max(panelIndex + (e.key === "ArrowDown" ? 1 : -1), 0), results.length - 1)];
-      if (next) setPanelWordId(next.id);
+      if (next) showInPanel(next.id);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isWide, results, panelIndex, setPanelWordId]);
+  }, [isWide, results, panelIndex, showInPanel]);
 
   // 고른 줄이 목록 칸 밖에 있으면 보이게 굴린다(키보드로 옮길 때).
   const listRef = useRef<HTMLUListElement>(null);
@@ -263,7 +313,7 @@ function DictionaryPage() {
           active={panelEntry?.id === entry.id}
           onClick={() => {
             addRecent(entry.word, entry.id);
-            setPanelWordId(entry.id);
+            showInPanel(entry.id);
           }}
         />
       ) : (

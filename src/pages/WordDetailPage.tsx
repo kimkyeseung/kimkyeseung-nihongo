@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useMemo, useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import ClickableSentence from "../components/ClickableSentence";
 import GemmaEngineNotice from "../components/GemmaEngineNotice";
 import LoadingMascot from "../components/LoadingMascot";
@@ -301,15 +301,12 @@ function WordDetailPage() {
   // 돌아갈 곳은 **들어온 자리**다. 여기는 사전의 하위 화면이 아니라 단어장·회화·선생님·한자·
   // 오십음도에서도 들어오는 화면이라, 예전처럼 "← 사전으로"를 박아두면 단어장에서 온 사람을
   // 엉뚱한 데로 보낸다(lib/wordLink.ts 주석).
-  const origin = originFromState(useLocation().state);
   const entry = id ? findWordById(id) : undefined;
 
   if (!entry) {
     return (
       <div className="mx-auto w-full max-w-3xl p-6">
-        <Link to={origin.to} className="text-info">
-          {backLabel(origin)}
-        </Link>
+        <BackLink />
         <p className="mt-4 text-gray-400">단어를 찾을 수 없습니다 (id: {id}).</p>
       </div>
     );
@@ -317,11 +314,38 @@ function WordDetailPage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl p-6">
-      <Link to={origin.to} className="text-info">
-        {backLabel(origin)}
-      </Link>
+      <BackLink />
       <WordDetail entry={entry} />
     </div>
+  );
+}
+
+/**
+ * "← 사전으로" 같은 돌아가기. **앱 안의 링크로 들어왔으면 뒤로가기와 똑같이 한 칸 되돌린다.** 예전엔 들어온
+ * 화면의 경로로 새로 이동해서(push) 검색어(`?q=`)·열려 있던 한자 시트(`?k=`)가 사라졌고, 그 뒤로 뒤로가기를
+ * 누르면 방금 본 단어로 되돌아왔다. 주소를 직접 열었거나 새로고침해 출처를 모르면 출처 경로로 간다.
+ */
+function BackLink() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const origin = originFromState(location.state);
+  // 출처가 실려 있고(앱 안의 링크로 왔다) 되돌아갈 칸이 있을 때만. react-router가 history.state에 칸 번호를 둔다.
+  const cameFromLink = location.state !== null && typeof location.state === "object" && "from" in location.state;
+  const historyIndex = (window.history.state as { idx?: unknown } | null)?.idx;
+  const canGoBack = cameFromLink && typeof historyIndex === "number" && historyIndex > 0;
+
+  return (
+    <Link
+      to={origin.to}
+      onClick={(e) => {
+        if (!canGoBack) return;
+        e.preventDefault();
+        navigate(-1);
+      }}
+      className="text-info"
+    >
+      {backLabel(origin)}
+    </Link>
   );
 }
 
