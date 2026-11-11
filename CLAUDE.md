@@ -72,6 +72,9 @@ WebGPU에서 돌리는 Gemma 4. Chrome 전용 앱이 아니다("AI 안내 흐름
     "틀렸어요"를 듣고, 느슨하면 아무렇게나 그어도 통과한다. **KanjiVG 전체(2,135자·22,356획)**로
     고정했다.
 
+  - 비슷한 한자·부품 관계(`kanjiRelations` + `kanji-relations.json`) — 같은 부수만 겹치는 글자(読/調)가
+    "비슷한 한자"로 뜨거나 同/向 같은 진짜 쌍이 빠져도 화면은 그럴듯하다. 고르는 기준값은 빌드 스크립트에 있다.
+
   - 학습 달력(`studyCalendar`) — 날짜를 UTC로 자르거나 달 경계에서 이웃 날을 문자열로 따지면
     달력이 하루씩 밀리거나 연속 기록이 끊겨 보인다. 화면은 그럴듯하다.
 
@@ -218,7 +221,8 @@ src/components/    Layout(AnimatedOutlet로 페이지 전환, 상단바에 Gamif
                        BackupCard(/about의 학습 데이터 백업·되돌리기 — "백업" 절 참고) ·
                        ConjugationDrillSheet(단어장 동사로 푸는 활용 연습) ·
                        WeakReviewSheet(약한 한자·단어 모아 풀기 — 단어장에서 lazy로 연다) ·
-                       KanjiChips(단어·검색어에 든 한자 칩 → KanjiDetailSheet — 단어 상세·사전 검색 결과)
+                       KanjiChips(단어·검색어에 든 한자 칩 → KanjiDetailSheet — 단어 상세·사전 검색 결과) ·
+                       KanjiRelations(한자 상세의 비슷한 한자·부품 칩)
                      AI 안내: PromptApiUnsupportedNotice(내장 AI 불가) ·
                        GemmaEngineNotice(Gemma를 골랐는데 못 쓸 때) ·
                        PromptApiTroubleshootDialog(런타임 실패) ·
@@ -320,7 +324,7 @@ src/lib/           정적 데이터 조회 헬퍼(kanji.ts, kanjivg.ts, dictiona
                      grammarPatterns.test.ts · kanaPronunciation.test.ts · speechRecognition.test.ts · kanaPhonemes.test.ts · srs.test.ts ·
                      teacherPractice.test.ts · backup.test.ts · verbConjugation.test.ts ·
                      conjugationDrill.test.ts · weakReview.test.ts · weakReviewQuiz.test.ts ·
-                     sentenceReview.test.ts · kanjiWriting.test.ts · studyCalendar.test.ts ·
+                     sentenceReview.test.ts · kanjiWriting.test.ts · kanjiRelations.test.ts · studyCalendar.test.ts ·
                      teacherCommands.test.ts · unitCheck.test.ts · appViewport.test.ts ·
                      chatHistory.test.ts · teacherPrompts.test.ts · modelReadings.test.ts · japaneseVoices.test.ts ·
                      levelTestBank.test.ts · levelTest/(adaptive·result·questions·run·history·comment).test.ts
@@ -1934,6 +1938,14 @@ index.html의 viewport에 `interactive-widget=resizes-content`도 넣었다(Andr
     **따라 쓰기 칸(`data-no-swipe`)에서 시작한 제스처는 넘김이 아니다** — 가로획이 곧 가로 스와이프다.
   - 활용 단어로 갈 때는 시트를 닫지 않는다(`onLeave` 무시). 닫기의 `navigate(-1)`과 단어 상세 push가
     겹치면 뒤로가기가 나중에 처리되어 엉뚱한 곳에 떨어진다. 대신 단어 상세에서 뒤로가기로 시트에 돌아온다.
+- **비슷하게 생긴 한자 / 들어 있는 한자 / 이 한자가 들어간 한자**(`KanjiRelations` 칩, 뜻 아래): 누르면 상세가 그
+  글자로 바뀐다. 데이터는 `kanji-relations.json`(70KB, 동적 import)이고 `build-kanji-relations.mjs`가 KanjiVG의 부품
+  구조와 획 모양으로 미리 계산한다(LLM 아님). 판단: 같이 가진 부품이 양쪽 획의 절반 이상(4획 이상이거나 75%)이고 모양
+  겹침(IoU)도 0.45 이상, 또는 5획 이하 단순한 글자끼리 모양 겹침 0.6 이상. **변·머리 자리의 부품(그 안에 든 부품까지)과
+  자리가 다른 부품은 세지 않는다** — 안 그러면 言변 한자가 전부 서로 "비슷한 한자"가 된다.
+  - 한자 페이지는 `?k=`를 **replace**로 바꾼다(옆 글자 넘기기와 같다). 넓은 화면은 다른 급수 글자면 격자 급수가 따라간다.
+  - 다른 자리(단어 칩·문장 속 한자)의 시트는 주소에 안 싣으므로 `KanjiDetailSheet`가 스스로 바꿔 보여준다(그동안 ‹ ›는 숨김).
+  - 한계: 부품 구조로 못 잡는 획 하나 차이(日/目 — 목록에 없다)와, 부품을 공유하지만 덜 닮은 쌍(困/床)이 남아 있다.
 - 획순 애니메이션은 `KanjiStrokeOrder`가 `kanjivg.json`의 path를 Framer Motion `motion.path`의
   `pathLength` 애니메이션으로 순서대로 그린다. 다시보기는 `key`를 바꿔 강제 리마운트하는 방식.
   KanjiVG 데이터가 없는 한자는 문자만 정적으로 표시하는 폴백이 있다.

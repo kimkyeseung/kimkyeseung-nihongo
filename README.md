@@ -107,7 +107,7 @@ WanaKana(로마자→히라가나 변환), react-markdown + remark-gfm(선생님
 | 단어의 한국어 뜻풀이 | [한국어 위키낱말사전](https://kaikki.org/kowiktionary/) (kaikki.org 가공본) | CC BY-SA 3.0 |
 | 한자 음독·훈독·뜻·획수 | [scriptin/jmdict-simplified](https://github.com/scriptin/jmdict-simplified)의 KANJIDIC2 JSON | CC BY-SA (EDRDG) |
 | 한자 JLPT 급수 매칭 | [AnchorI/jlpt-kanji-dictionary](https://github.com/AnchorI/jlpt-kanji-dictionary) | MIT |
-| 한자 획순 벡터 경로 | [KanjiVG](https://github.com/KanjiVG/kanjivg) | CC BY-SA 3.0 |
+| 한자 획순 벡터 경로 · 비슷한 한자/부품 관계(부품 구조에서 계산) | [KanjiVG](https://github.com/KanjiVG/kanjivg) | CC BY-SA 3.0 |
 | 발음 판정 모델(오십음도 발음 게임) | [prj-beatrice/japanese-hubert-base-phoneme-ctc-v3](https://huggingface.co/prj-beatrice/japanese-hubert-base-phoneme-ctc-v3) — ONNX·fp16으로 변환해 사용 | Apache-2.0 |
 
 가공 스크립트와 상세 스키마는 [scripts/data/README.md](scripts/data/README.md)에 있다.

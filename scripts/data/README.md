@@ -17,6 +17,7 @@ bash scripts/data/build-all.sh  # .cache/ 를 가공해 src/data/*.json 생성
 node scripts/data/build-dictionary.mjs
 node scripts/data/build-kanji.mjs
 node scripts/data/build-kanjivg.mjs   # build-kanji.mjs 이후에 실행할 것 (kanji.json 참조)
+node scripts/data/build-kanji-relations.mjs   # build-kanjivg.mjs 이후 (kanjivg.json + 원본 XML 참조)
 ```
 
 `scripts/data/.cache/`는 원본 다운로드 캐시로 용량이 크므로(약 190MB) git에 커밋하지
@@ -30,7 +31,7 @@ node scripts/data/build-kanjivg.mjs   # build-kanji.mjs 이후에 실행할 것 
 | `dictionary.json`, `kana-words.json` (한국어 뜻) | [한국어 위키낱말사전](https://kaikki.org/kowiktionary/) (kaikki.org 가공본) | CC BY-SA 3.0 |
 | `kanji.json` (음독/훈독/뜻/획수) | [scriptin/jmdict-simplified](https://github.com/scriptin/jmdict-simplified)의 KANJIDIC2 JSON 변환본 | CC BY-SA (KANJIDIC2, EDRDG) |
 | `kanji.json` (JLPT 급수) | [AnchorI/jlpt-kanji-dictionary](https://github.com/AnchorI/jlpt-kanji-dictionary) | MIT |
-| `kanjivg.json` (획순 경로) | [KanjiVG](https://github.com/KanjiVG/kanjivg) | CC BY-SA 3.0 |
+| `kanjivg.json` (획순 경로), `kanji-relations.json` (비슷한 한자·부품) | [KanjiVG](https://github.com/KanjiVG/kanjivg) | CC BY-SA 3.0 |
 
 앱의 정보/설정 페이지와 README에 아래와 같은 출처 표기가 필요하다:
 
@@ -99,6 +100,20 @@ type KanjiVgData = Record<string, string[]>; // 한자 -> path d 문자열 배�
 모든 path는 KanjiVG 표준 캔버스 `viewBox="0 0 109 109"` 기준이다. 프론트엔드에서
 `<path d={d} />`를 배열 순서대로(또는 stroke-dasharray 애니메이션으로 하나씩) 그리면
 필순 애니메이션을 구현할 수 있다.
+
+### `kanji-relations.json` — 비슷하게 생긴 한자 · 부품 관계
+
+```ts
+// 한 글자씩 이어 붙인 문자열. 빈 칸은 키가 없다.
+type KanjiRelations = Record<string, { s?: string; p?: string; u?: string }>;
+// s = 비슷하게 생긴 한자(최대 6), p = 이 한자에 들어 있는 한자(최대 6),
+// u = 이 한자가 들어간 한자(쉬운 급수·흔한 순 최대 12)
+```
+
+`build-kanji-relations.mjs`가 KanjiVG 원본 XML의 부품 구조(`kvg:element`·`kvg:position`)와
+`kanjivg.json`의 획 모양으로 계산한다(LLM 아님). 부품은 2획 이상이고 `kanji.json`에 있는 글자만
+센다(亻·冂처럼 혼자 쓰지 않는 부품은 빠진다). 비슷함의 기준값은 스크립트 머리 주석에 있고,
+고정하는 쌍은 `src/lib/kanjiRelations.test.ts`에 있다.
 
 ### `kana-words.json` — 오십음도 글자별 대표 단어 (104자)
 

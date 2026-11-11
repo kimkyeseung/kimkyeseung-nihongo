@@ -5,6 +5,7 @@ import KanjiStrokeOrder from "./KanjiStrokeOrder";
 import KanjiWritingPad from "./KanjiWritingPad";
 import SegmentedTabs from "./SegmentedTabs";
 import LoadingMascot from "./LoadingMascot";
+import KanjiRelations from "./KanjiRelations";
 import { findWordsContainingKanji, displayMeaning } from "../lib/dictionary";
 import { getKoreanReadingForWord } from "../lib/kanji";
 import { useWordLink } from "../hooks/useWordLink";
@@ -32,19 +33,32 @@ function KanjiDetailSheet({
   onClose,
   onLeave = onClose,
   nav,
+  onSelectKanji,
 }: {
   entry: KanjiEntry | null;
   onClose: () => void;
   /** 활용 단어를 눌러 단어 상세로 떠날 때. 기본은 닫기. */
   onLeave?: () => void;
   nav?: KanjiSheetNav;
+  /**
+   * 비슷한 한자·부품 칩을 눌렀을 때. 한자 페이지는 주소(`?k=`)를 바꾼다. 없으면 시트가 스스로
+   * 그 글자로 바꿔 보여준다(단어 칩·문장 속 한자처럼 주소에 안 싣는 자리).
+   */
+  onSelectKanji?: (entry: KanjiEntry) => void;
 }) {
   // 떠 있는 동안 뒤쪽 본문의 스크롤을 멈춘다(useScrollLock).
   useScrollLock(entry !== null);
+  // 스스로 바꿔 보여줄 때의 글자. 어느 글자에서 건너왔는지 같이 들고 있어서, 부르는 쪽이 다른
+  // 글자를 열거나 닫으면 저절로 무효가 된다(effect로 지울 필요가 없다).
+  const [jumped, setJumped] = useState<{ from: string; to: KanjiEntry } | null>(null);
+  const jumpedHere = jumped !== null && entry !== null && jumped.from === entry.kanji;
+  const shown = jumpedHere ? jumped.to : entry;
+  const select =
+    onSelectKanji ?? ((next: KanjiEntry) => entry && setJumped({ from: entry.kanji, to: next }));
 
   return (
     <AnimatePresence>
-      {entry && (
+      {entry && shown && (
         <motion.div
           data-modal
           className="fixed inset-0 z-20 flex items-end justify-center bg-black/30 sm:items-center"
@@ -60,7 +74,15 @@ function KanjiDetailSheet({
             exit={{ y: 40, opacity: 0 }}
             onClick={(e) => e.stopPropagation()}
           >
-            <KanjiDetail entry={entry} nav={nav} onClose={onClose} onLeave={onLeave} swipeable />
+            <KanjiDetail
+              entry={shown}
+              // 건너온 글자는 목록의 몇 번째가 아니다.
+              nav={jumpedHere ? undefined : nav}
+              onClose={onClose}
+              onLeave={onLeave}
+              onSelectKanji={select}
+              swipeable
+            />
           </motion.div>
         </motion.div>
       )}
@@ -79,9 +101,12 @@ export function KanjiDetail({
   onLeave,
   swipeable = false,
   strokeSize = 180,
+  onSelectKanji,
 }: {
   entry: KanjiEntry;
   nav?: KanjiSheetNav;
+  /** 비슷한 한자·부품 칩을 눌렀을 때. 없으면 칩을 그리지 않는다. */
+  onSelectKanji?: (entry: KanjiEntry) => void;
   /** 없으면 닫기 버튼을 그리지 않는다(넓은 화면의 패널은 닫을 게 없다). */
   onClose?: () => void;
   onLeave?: () => void;
@@ -96,6 +121,7 @@ export function KanjiDetail({
   // 시트가 닫히면 이 컴포넌트째 언마운트되므로, 다음에 목록에서 연 글자는 옆에서 미끄러져 오지 않는다.
   const [direction, setDirection] = useState(0);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   const goPrev = nav?.onPrev
     ? () => {
@@ -168,6 +194,7 @@ export function KanjiDetail({
 
   return (
     <div
+      ref={rootRef}
       onPointerDown={swipe ? handlePointerDown : undefined}
       onPointerUp={swipe ? handlePointerUp : undefined}
       onPointerCancel={() => (swipeStart.current = null)}
@@ -262,6 +289,22 @@ export function KanjiDetail({
         </div>
 
         <p className="mt-3 text-gray-600">{entry.meaning.join(", ")}</p>
+
+        {onSelectKanji && (
+          // 데이터(70KB)를 받는 동안은 비워 둔다 — 아래 활용 단어가 먼저 보여도 된다.
+          <Suspense fallback={null}>
+            <KanjiRelations
+              kanji={entry.kanji}
+              onSelect={(next) => {
+                // 건너간 글자는 옆에서 미끄러져 오지 않는다(넘김이 아니다).
+                setDirection(0);
+                onSelectKanji(next);
+                // 칩은 상세 아래쪽에 있다 — 그대로 두면 바뀐 글자의 획순이 화면 위로 밀려나 있다.
+                rootRef.current?.closest(".overflow-y-auto")?.scrollTo({ top: 0 });
+              }}
+            />
+          </Suspense>
+        )}
 
         <div className="mt-4">
           <p className="mb-1 text-sm text-gray-400">활용 단어</p>

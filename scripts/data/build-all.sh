@@ -8,3 +8,4 @@ node build-dictionary.mjs
 node build-kanji.mjs
 node build-kanjivg.mjs
 node build-kana-words.mjs
+node build-kanji-relations.mjs

@@ -100,6 +100,12 @@ function KanjiPage() {
   const siblings = useMemo(() => (shownEntry ? getKanjiByLevel(shownEntry.jlptLevel) : []), [shownEntry]);
   const selectedIndex = shownEntry ? siblings.findIndex((k) => k.kanji === shownEntry.kanji) : -1;
 
+  // 비슷한 한자·부품 칩으로 건너가기. 옆 글자로 넘기기와 같이 replace다 — 몇 글자를 건너 봤든
+  // 뒤로가기 한 번이면 목록이다. 다른 급수의 글자면 넓은 화면은 위 effect가 격자 급수를 맞춘다.
+  function jumpToKanji(k: KanjiEntry) {
+    setSearchParams({ k: k.kanji }, { replace: true, state: location.state });
+  }
+
   function moveKanji(delta: number) {
     const next = siblings[selectedIndex + delta];
     if (next) setSearchParams({ k: next.kanji }, { replace: true, state: location.state });
@@ -242,7 +248,7 @@ function KanjiPage() {
         {isWide && panelEntry && (
           <aside className="sticky top-6 flex max-h-[calc(var(--app-height,100svh)-11.5rem)] flex-col">
             <div className="min-h-0 overflow-y-auto rounded-3xl border-2 border-primary/10 bg-white p-6 shadow-sm">
-              <KanjiDetail entry={panelEntry} nav={nav} strokeSize={200} />
+              <KanjiDetail entry={panelEntry} nav={nav} strokeSize={200} onSelectKanji={jumpToKanji} />
             </div>
             <p className="mt-2 shrink-0 text-center text-xs text-gray-400">← → 키로 옆 글자를 넘겨 볼 수 있어요</p>
           </aside>
@@ -258,6 +264,7 @@ function KanjiPage() {
         // 보던 한자 상세에 돌아온다.
         onLeave={() => {}}
         nav={nav}
+        onSelectKanji={jumpToKanji}
       />
       <KanjiQuizSheet key={quizSessionId} pool={quizPool} onClose={() => setQuizPool(null)} />
     </div>

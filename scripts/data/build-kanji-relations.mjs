@@ -1,0 +1,236 @@
+// KanjiVG의 부품 구조(kvg:element)와 획 모양으로 "비슷하게 생긴 한자"와 "부품 관계(포함된 한자 /
+// 이 한자가 들어간 한자)"를 미리 계산해 src/data/kanji-relations.json을 만든다.
+// 한자 모양은 사전적 사실이라 LLM에게 묻지 않는다 — 전부 KanjiVG 데이터에서 계산한다.
+//
+// 출력 모양: { "同": { "s": "向周…", "p": "…", "u": "…" } }
+//   s = 비슷하게 생긴 한자, p = 이 한자에 들어 있는 한자(부품), u = 이 한자가 들어간 한자.
+//   한자 한 글자씩 이어 붙인 문자열이다(배열보다 작다). 빈 칸은 키를 뺀다.
+//
+// 입력:
+//   src/data/kanji.json, src/data/kanjivg.json (build-kanji.mjs / build-kanjivg.mjs로 먼저 생성)
+//   scripts/data/.cache/kanjivg.xml           (출처: KanjiVG, CC BY-SA 3.0, download.sh로 준비)
+//
+// 비슷함의 판단(기준값은 사람이 고른 쌍 — 同/向, 未/末, 待/持, 大/太, 土/士 — 을 보며 정했다):
+//   1) 부품 겹침: 두 한자가 같이 가진 부품(2획 이상)이 각 한자 획의 몇 %를 덮는가(작은 쪽).
+//      0.5 이상이면 후보. 같은 부수 하나만 겹치는 경우(仕/任)는 이 기준에 못 미친다.
+//      단, 두 한자 모두 같은 변(left)·머리(top) 자리에 둔 부품은 세지 않는다 — 読/調는 言을
+//      같이 가졌을 뿐 닮지 않았다.
+//   2) 모양 겹침: 획을 24×24 칸에 찍어 겹친 비율(IoU). 부품이 없는 단순한 글자(土/士, 王/玉)는
+//      부품으로 비교할 수 없어서, 둘 다 5획 이하·획수 1 이내·IoU 0.6 이상이면 후보로 둔다
+//      (획이 많은 글자는 칸이 빽빽해 아무끼리나 IoU가 높다).
+//   점수 = 0.5 × 부품 겹침 + 0.5 × IoU. 획수 차이는 3 이하만, 많아야 6개.
+//   한쪽이 다른 쪽을 통째로 품은 쌍은 획수 차이가 1 이하일 때만 비슷한 한자로 친다(大/太는
+//   비슷하지만 口/古는 "들어간 한자"가 맞다).
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const CACHE_DIR = path.join(__dirname, ".cache");
+const OUT_DIR = path.join(__dirname, "..", "..", "src", "data");
+
+// 따라 쓰기 채점과 같은 경로 샘플링을 쓴다(Node 24는 .ts를 그대로 import한다).
+const { samplePath } = await import(
+  pathToFileURL(path.join(__dirname, "..", "..", "src", "lib", "kanjiWriting.ts")).href
+);
+
+const GRID = 24;
+const MAX_SIMILAR = 6;
+const MAX_USED_IN = 12;
+const MAX_PARTS = 6;
+const COMPONENT_MIN = 0.5;
+const SHAPE_ONLY_MIN = 0.6;
+// 부품이 겹쳐도 배치가 전혀 다르면(百/甲 0.43) 닮아 보이지 않는다. 同/向이 0.53이다.
+const PARTS_SHAPE_MIN = 0.45;
+const MAX_STROKE_GAP = 3;
+const SHAPE_ONLY_MAX_STROKES = 5;
+// 口 하나(3획)만 겹치는 작은 글자끼리(石/右/句)는 닮지 않았다 — 겹친 획이 4획 이상이거나
+// 거의 다(75%) 겹쳐야 한다(大/太는 3획이지만 75%).
+const MIN_SHARED_STROKES = 4;
+const COMPONENT_STRONG = 0.75;
+const SIDE_POSITIONS = new Set(["left", "top"]);
+
+const LEVEL_ORDER = { N5: 0, N4: 1, N3: 2, N2: 3, N1: 4 };
+
+function raster(strokes) {
+  const g = new Uint8Array(GRID * GRID);
+  for (const d of strokes) {
+    for (const p of samplePath(d, 24)) {
+      const cx = (p.x / 109) * GRID;
+      const cy = (p.y / 109) * GRID;
+      for (let y = Math.max(0, Math.floor(cy - 2)); y < Math.min(GRID, cy + 2); y++) {
+        for (let x = Math.max(0, Math.floor(cx - 2)); x < Math.min(GRID, cx + 2); x++) {
+          if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 < 2.2) g[y * GRID + x] = 1;
+        }
+      }
+    }
+  }
+  return g;
+}
+
+function iou(a, b) {
+  let inter = 0;
+  let union = 0;
+  for (let i = 0; i < a.length; i++) {
+    inter += a[i] & b[i];
+    union += a[i] | b[i];
+  }
+  return union === 0 ? 0 : inter / union;
+}
+
+/** 한 한자 블록에서 획마다 "이 획을 품은 부품들"을 뽑는다. 1획짜리 부품은 뺀다(어디에나 있다). */
+function parseStructure(char, block) {
+  const stack = [];
+  const strokes = []; // 획마다 그 획을 품은 부품 이름(뿌리 제외)
+  const elementStrokes = new Map(); // 부품 → 획 수(여러 번 나오면 가장 큰 것)
+  const positions = new Map(); // 부품 → 놓인 자리들(left·right·kamae…, 표시가 없으면 "none")
+  const tagRe = /<g\b([^>]*)>|<\/g>|<path\b/g;
+  let t;
+  while ((t = tagRe.exec(block))) {
+    if (t[0].startsWith("<g")) {
+      const el = /kvg:element="([^"]+)"/.exec(t[1]);
+      const pos = /kvg:position="([^"]+)"/.exec(t[1]);
+      // 변·머리 안에 든 부품도 변·머리다 — 私의 왼쪽 禾 안의 木은 자기 자리가 "bottom"이어도
+      // 글자 전체로 보면 왼쪽 변에 있다.
+      const parentSide = stack.length > 0 && stack[stack.length - 1].side;
+      const own = pos ? pos[1] : null;
+      stack.push({
+        el: el ? el[1] : null,
+        pos: own,
+        side: parentSide || (own !== null && SIDE_POSITIONS.has(own)),
+        count: 0,
+      });
+    } else if (t[0] === "</g>") {
+      const g = stack.pop();
+      if (!g) continue;
+      if (stack.length > 0) {
+        stack[stack.length - 1].count += g.count;
+        if (g.el && g.el !== char && g.count >= 2) {
+          elementStrokes.set(g.el, Math.max(elementStrokes.get(g.el) ?? 0, g.count));
+          if (!positions.has(g.el)) positions.set(g.el, new Set());
+          positions.get(g.el).add(g.pos ?? "none");
+        }
+      }
+    } else {
+      stack[stack.length - 1].count += 1;
+      strokes.push(stack.slice(1).filter((g) => g.el && g.el !== char));
+    }
+  }
+  // 1획 부품은 획 목록에서도 뺀다.
+  const strokeEls = strokes.map((gs) =>
+    gs.filter((g) => elementStrokes.has(g.el)).map((g) => ({ el: g.el, pos: g.pos, side: g.side }))
+  );
+  return { strokeEls, elements: elementStrokes, positions };
+}
+
+/** a의 획 가운데 b와 같이 가진 부품(또는 b 자체)에 들어간 획 수. */
+function coveredStrokes(a, b) {
+  const sa = STRUCT[a];
+  const sb = STRUCT[b];
+  let covered = 0;
+  for (const els of sa.strokeEls) {
+    const shared = els.some(({ el, pos, side }) => {
+      if (el !== b && !sb.elements.has(el)) return false;
+      // 변·머리 자리의 부품은 세지 않는다 — 그건 "같은 부수"지 닮은 게 아니다(読/調, 安/宇).
+      if (side) return false;
+      // 같은 부품이라도 양쪽에 자리가 적혀 있고 그 자리가 다르면 닮아 보이지 않는다
+      // (読의 왼쪽 言 / 誓의 아래 言). 자리 표시가 없는 쪽은 맞는 것으로 본다.
+      const there = el === b ? null : sb.positions.get(el);
+      if (!pos || !there || there.has("none") || there.has(pos)) return true;
+      return false;
+    });
+    if (shared) covered++;
+  }
+  return covered;
+}
+
+const kanjiList = JSON.parse(fs.readFileSync(path.join(OUT_DIR, "kanji.json"), "utf-8"));
+const strokesByKanji = JSON.parse(fs.readFileSync(path.join(OUT_DIR, "kanjivg.json"), "utf-8"));
+const xmlPath = path.join(CACHE_DIR, "kanjivg.xml");
+if (!fs.existsSync(xmlPath)) {
+  console.error(`필요한 파일이 없습니다: ${xmlPath}`);
+  console.error("먼저 실행: bash scripts/data/download.sh");
+  process.exit(1);
+}
+const xml = fs.readFileSync(xmlPath, "utf-8");
+
+const info = new Map(kanjiList.map((k) => [k.kanji, k]));
+const STRUCT = {};
+const blockRe = /<kanji id="kvg:kanji_([0-9a-f]+)">([\s\S]*?)<\/kanji>/g;
+let m;
+while ((m = blockRe.exec(xml))) {
+  const char = String.fromCodePoint(parseInt(m[1], 16));
+  if (!info.has(char) || !strokesByKanji[char]) continue;
+  const s = parseStructure(char, m[2]);
+  // kanjivg.json과 획 수가 다르면(같은 글자의 변형 블록) 버린다.
+  if (s.strokeEls.length !== strokesByKanji[char].length) continue;
+  STRUCT[char] = s;
+}
+
+const chars = Object.keys(STRUCT);
+const rasters = Object.fromEntries(chars.map((c) => [c, raster(strokesByKanji[c])]));
+
+function familiarity(c) {
+  const k = info.get(c);
+  return [LEVEL_ORDER[k.jlptLevel] ?? 5, k.frequency ?? 9999];
+}
+function byFamiliarity(a, b) {
+  const [la, fa] = familiarity(a);
+  const [lb, fb] = familiarity(b);
+  return la - lb || fa - fb;
+}
+
+const result = {};
+const usedIn = new Map();
+
+for (const c of chars) {
+  const n = STRUCT[c].strokeEls.length;
+  const parts = [...STRUCT[c].elements.keys()].filter((e) => info.has(e) && STRUCT[e]);
+  parts.sort((a, b) => STRUCT[c].elements.get(b) - STRUCT[c].elements.get(a));
+  for (const p of parts) {
+    if (!usedIn.has(p)) usedIn.set(p, []);
+    usedIn.get(p).push(c);
+  }
+
+  const scored = [];
+  for (const o of chars) {
+    if (o === c) continue;
+    const no = STRUCT[o].strokeEls.length;
+    const gap = Math.abs(no - n);
+    if (gap > MAX_STROKE_GAP) continue;
+    const contains = STRUCT[c].elements.has(o) || STRUCT[o].elements.has(c);
+    if (contains && gap > 1) continue;
+    const coveredHere = coveredStrokes(c, o);
+    const coveredThere = coveredStrokes(o, c);
+    const comp = Math.min(coveredHere / n, coveredThere / no);
+    const sharedStrokes = Math.min(coveredHere, coveredThere);
+    const shape = iou(rasters[c], rasters[o]);
+    const byParts =
+      comp >= COMPONENT_MIN &&
+      shape >= PARTS_SHAPE_MIN &&
+      (sharedStrokes >= MIN_SHARED_STROKES || comp >= COMPONENT_STRONG);
+    const byShape =
+      gap <= 1 && Math.max(n, no) <= SHAPE_ONLY_MAX_STROKES && shape >= SHAPE_ONLY_MIN;
+    const ok = byParts || byShape;
+    if (!ok) continue;
+    scored.push([o, 0.5 * comp + 0.5 * shape]);
+  }
+  scored.sort((a, b) => b[1] - a[1]);
+  const entry = {};
+  const similar = scored.slice(0, MAX_SIMILAR).map(([o]) => o).join("");
+  if (similar) entry.s = similar;
+  if (parts.length) entry.p = parts.slice(0, MAX_PARTS).join("");
+  result[c] = entry;
+}
+
+for (const [p, list] of usedIn) {
+  list.sort(byFamiliarity);
+  result[p].u = list.slice(0, MAX_USED_IN).join("");
+}
+for (const c of Object.keys(result)) if (Object.keys(result[c]).length === 0) delete result[c];
+
+fs.writeFileSync(path.join(OUT_DIR, "kanji-relations.json"), JSON.stringify(result));
+const count = (k) => Object.values(result).filter((e) => e[k]).length;
+console.log(
+  `kanji-relations.json: ${Object.keys(result).length}자 (비슷한 한자 ${count("s")} · 부품 ${count("p")} · 들어간 한자 ${count("u")})`
+);

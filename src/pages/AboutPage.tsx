@@ -34,7 +34,7 @@ const SOURCES = [
   },
   {
     name: "KanjiVG",
-    desc: "한자 획순 벡터 경로",
+    desc: "한자 획순 벡터 경로 · 비슷한 한자/부품 관계(부품 구조에서 계산)",
     license: "CC BY-SA 3.0",
     url: "https://github.com/KanjiVG/kanjivg",
   },
