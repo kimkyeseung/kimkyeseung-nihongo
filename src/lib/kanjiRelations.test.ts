@@ -1,13 +1,20 @@
 import { describe, expect, it } from "vitest";
 import relationsData from "../data/kanji-relations.json";
+import radicalsData from "../data/kanji-radicals.json";
 import kanjiData from "../data/kanji.json";
-import { relationsFor, type KanjiRelationsData } from "./kanjiRelations";
+import {
+  radicalFormsOf,
+  relationsFor,
+  type KanjiRadicalsData,
+  type KanjiRelationsData,
+} from "./kanjiRelations";
 
 // 비슷한 한자·부품은 틀려도 콘솔은 조용하다 — 화면에는 그럴듯한 칩이 뜨고, 눌러 본 학습자만
 // "이게 왜 비슷하지?" 한다. 기준값(build-kanji-relations.mjs)을 고치면 여기 쌍부터 볼 것.
 const data = relationsData as KanjiRelationsData;
 const known = new Set((kanjiData as { kanji: string }[]).map((k) => k.kanji));
-const isKnown = (c: string) => known.has(c);
+const radicals = radicalsData as KanjiRadicalsData;
+const isKnown = (c: string) => known.has(c) || radicals[c] !== undefined;
 const rel = (c: string) => relationsFor(data, c, isKnown);
 
 describe("비슷하게 생긴 한자", () => {
@@ -67,11 +74,16 @@ describe("부품 관계", () => {
   it("데이터 전체: 자기 자신·앱에 없는 글자가 없고, 들어간 한자와 부품이 서로 맞는다", () => {
     for (const [c, row] of Object.entries(data)) {
       expect(known.has(c)).toBe(true);
-      for (const s of [row.s, row.p, row.u]) {
+      for (const s of [row.s, row.u]) {
         for (const o of s ?? "") {
           expect(o).not.toBe(c);
           expect(known.has(o)).toBe(true);
         }
+      }
+      // 부품에는 부수(亻·艹…)도 든다 — 부수는 앱 한자 목록에 없지만 부수 상세로 열린다.
+      for (const o of row.p ?? "") {
+        expect(o).not.toBe(c);
+        expect(isKnown(o)).toBe(true);
       }
       for (const o of row.u ?? "") expect(data[o]?.p ?? "").toContain(c);
     }
@@ -87,5 +99,46 @@ describe("relationsFor", () => {
   it("앱에 없는 글자와 없는 행은 비운다", () => {
     expect(relationsFor({ 同: { s: "向X" } }, "同", (c) => c !== "X").similar).toEqual(["向"]);
     expect(relationsFor({}, "同", () => true)).toEqual({ similar: [], parts: [], usedIn: [] });
+  });
+});
+
+// 부수(亻·氵·艹…) — 틀리면 "부수" 칩이 엉뚱한 글자(소리 부품·가나)에 붙거나, 부수 상세의 "들어간 한자"가
+// 부품 칸과 어긋난다. 화면은 그럴듯하다.
+describe("부수", () => {
+  it("亻는 人의 변이고 仕·休에 들어 있다", () => {
+    const r = radicals["亻"];
+    expect(r.o).toBe("人");
+    expect(r.pos).toBe("left");
+    expect([...r.u]).toEqual(expect.arrayContaining(["仕", "休"]));
+    expect(rel("仕").parts).toContain("亻");
+    expect(radicalFormsOf(radicals, "人")).toContain("亻");
+  });
+
+  it.each([
+    ["氵", "水"],
+    ["艹", "艸"],
+    ["扌", "手"],
+    ["忄", "心"],
+  ])("%s의 원래 글자는 %s", (r, o) => {
+    expect(radicals[r]?.o).toBe(o);
+  });
+
+  it("앱 한자·가나·소리 부품은 부수로 넣지 않는다", () => {
+    for (const r of Object.keys(radicals)) {
+      expect(known.has(r)).toBe(false);
+      expect(r).not.toMatch(/[぀-ヿ]/);
+    }
+    expect(radicals["侖"]).toBeUndefined();
+    expect(radicals["莫"]).toBeUndefined();
+  });
+
+  it("들어간 한자는 전부 앱 한자이고, 그 한자의 부품 칸에 부수가 있다", () => {
+    for (const [r, info] of Object.entries(radicals)) {
+      expect(info.u.length).toBeGreaterThan(0);
+      for (const c of info.u) {
+        expect(known.has(c)).toBe(true);
+        expect(data[c]?.p ?? "").toContain(r);
+      }
+    }
   });
 });

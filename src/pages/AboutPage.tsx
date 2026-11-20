@@ -22,7 +22,7 @@ const SOURCES = [
   },
   {
     name: "KANJIDIC2",
-    desc: "한자 음독·훈독·뜻·획수",
+    desc: "한자 음독·훈독·뜻·획수 · 부수의 뜻·한국 한자음",
     license: "CC BY-SA (EDRDG)",
     url: "https://github.com/scriptin/jmdict-simplified",
   },
@@ -34,7 +34,7 @@ const SOURCES = [
   },
   {
     name: "KanjiVG",
-    desc: "한자 획순 벡터 경로 · 비슷한 한자/부품 관계(부품 구조에서 계산)",
+    desc: "한자 획순 벡터 경로 · 비슷한 한자/부품·부수 관계(부품 구조에서 계산)",
     license: "CC BY-SA 3.0",
     url: "https://github.com/KanjiVG/kanjivg",
   },

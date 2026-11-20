@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import KanjiDetailSheet from "../components/KanjiDetailSheet";
 import WordMeaningDialog from "../components/WordMeaningDialog";
 import { findWordById } from "../lib/dictionary";
-import { getKanjiEntry } from "../lib/kanji";
 import { useHistoryOverlay } from "./useHistoryOverlay";
 import type { WordEntry } from "../types/dictionary";
 import type { KanjiEntry } from "../types/kanji";
@@ -31,7 +30,6 @@ export function useSentenceDialogs() {
   const wordOverlay = useHistoryOverlay("word");
   const kanjiOverlay = useHistoryOverlay("kanji");
   const word = wordOverlay.value ? (findWordById(wordOverlay.value) ?? null) : null;
-  const kanji = kanjiOverlay.value ? (getKanjiEntry(kanjiOverlay.value) ?? null) : null;
 
   const openWord = wordOverlay.open;
   const openKanji = kanjiOverlay.open;
@@ -50,10 +48,10 @@ export function useSentenceDialogs() {
           단어 상세에서 뒤로가기로 이 다이얼로그에 돌아온다. */}
       <WordMeaningDialog word={word} onClose={wordOverlay.close} onLeave={() => {}} />
       <KanjiDetailSheet
-        entry={kanji}
+        char={kanjiOverlay.value}
         onClose={kanjiOverlay.close}
         onLeave={() => {}}
-        onSelectKanji={(next) => openKanji(next.kanji)}
+        onSelectChar={openKanji}
       />
     </>
   );

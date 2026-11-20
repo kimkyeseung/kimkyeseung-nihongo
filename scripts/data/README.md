@@ -17,7 +17,7 @@ bash scripts/data/build-all.sh  # .cache/ 를 가공해 src/data/*.json 생성
 node scripts/data/build-dictionary.mjs
 node scripts/data/build-kanji.mjs
 node scripts/data/build-kanjivg.mjs   # build-kanji.mjs 이후에 실행할 것 (kanji.json 참조)
-node scripts/data/build-kanji-relations.mjs   # build-kanjivg.mjs 이후 (kanjivg.json + 원본 XML 참조)
+node scripts/data/build-kanji-relations.mjs   # build-kanjivg.mjs 이후 (kanjivg.json + 원본 XML + kanjidic2-en.json 참조)
 ```
 
 `scripts/data/.cache/`는 원본 다운로드 캐시로 용량이 크므로(약 190MB) git에 커밋하지
@@ -29,9 +29,9 @@ node scripts/data/build-kanji-relations.mjs   # build-kanjivg.mjs 이후 (kanjiv
 |------|------|----------|
 | `dictionary.json`, `pos-tags.json` | [Bluskyo/JMDict_Extended](https://github.com/Bluskyo/JMDict_Extended) (JMDict + JLPT 태그 + 후리가나 병합) | CC BY-SA (JMDict, EDRDG) |
 | `dictionary.json`, `kana-words.json` (한국어 뜻) | [한국어 위키낱말사전](https://kaikki.org/kowiktionary/) (kaikki.org 가공본) | CC BY-SA 3.0 |
-| `kanji.json` (음독/훈독/뜻/획수) | [scriptin/jmdict-simplified](https://github.com/scriptin/jmdict-simplified)의 KANJIDIC2 JSON 변환본 | CC BY-SA (KANJIDIC2, EDRDG) |
+| `kanji.json` (음독/훈독/뜻/획수), `kanji-radicals.json` (부수의 뜻·한국 한자음·부수 번호) | [scriptin/jmdict-simplified](https://github.com/scriptin/jmdict-simplified)의 KANJIDIC2 JSON 변환본 | CC BY-SA (KANJIDIC2, EDRDG) |
 | `kanji.json` (JLPT 급수) | [AnchorI/jlpt-kanji-dictionary](https://github.com/AnchorI/jlpt-kanji-dictionary) | MIT |
-| `kanjivg.json` (획순 경로), `kanji-relations.json` (비슷한 한자·부품) | [KanjiVG](https://github.com/KanjiVG/kanjivg) | CC BY-SA 3.0 |
+| `kanjivg.json` (획순 경로), `kanji-relations.json` (비슷한 한자·부품), `kanji-radicals.json` (부수의 자리·원래 글자·들어간 한자) | [KanjiVG](https://github.com/KanjiVG/kanjivg) | CC BY-SA 3.0 |
 
 앱의 정보/설정 페이지와 README에 아래와 같은 출처 표기가 필요하다:
 
@@ -115,6 +115,25 @@ type KanjiRelations = Record<string, { s?: string; p?: string; u?: string }>;
 센다(亻·冂처럼 혼자 쓰지 않는 부품은 빠진다). `p`·`u`는 **한 단계만** 본다 — 読에는 言·売만 있고 売 안의 士는
 없다(끝까지 내려가면 口·日 같은 기본 한자가 거의 모든 글자의 부품이 됐다). 비슷한 한자는 끝까지 내려간 부품으로 계산한다. 비슷함의 기준값은 스크립트 머리 주석에 있고,
 고정하는 쌍은 `src/lib/kanjiRelations.test.ts`에 있다.
+`p`에는 아래 부수(亻·艹…)도 들어간다 — 부수 상세로 열린다.
+
+### `kanji-radicals.json` — 부수 (64개)
+
+```ts
+type KanjiRadicals = Record<string, {
+  o?: string;     // 원래 글자(亻 → 人). 강희 부수 번호가 같을 때만
+  n?: number;     // 강희 부수 번호(KANJIDIC2)
+  pos?: string;   // KanjiVG 자리(left·top·nyo…) — 가장 자주 놓이는 곳
+  m?: string[];   // 이 모양의 뜻(KANJIDIC2, 영어)
+  om?: string[];  // 원래 글자의 뜻
+  k?: string;     // 한국 한자음(이 모양, 없으면 원래 글자)
+  u: string;      // 이 부수가 바로 밑 부품으로 들어간 앱 한자 전부(쉬운 급수·흔한 순)
+}>;
+```
+
+같은 `build-kanji-relations.mjs`가 만든다. 부수로 치는 조건: `kanji.json`에 없고, 앱 한자 3자 이상의 바로 밑
+부품이며, KanjiVG가 2번 이상 `kvg:radical`로 표시했고, 가나가 아니다(소리 부품 侖·莫, 가나 모양 マ·つ가
+걸러진다). 원래 글자는 `kvg:original`을 쓰되 KANJIDIC2 부수 번호가 다르면 버린다(儿/八).
 
 ### `kana-words.json` — 오십음도 글자별 대표 단어 (104자)
 

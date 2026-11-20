@@ -1,4 +1,4 @@
-import { kanjiInText, getKanjiEntry } from "../lib/kanji";
+import { kanjiInText } from "../lib/kanji";
 import { useKanjiProgressStore } from "../stores/kanjiProgressStore";
 import { useHistoryOverlay } from "../hooks/useHistoryOverlay";
 import KanjiDetailSheet from "./KanjiDetailSheet";
@@ -16,7 +16,6 @@ import KanjiDetailSheet from "./KanjiDetailSheet";
  */
 function KanjiChips({ text, className = "" }: { text: string; className?: string }) {
   const overlay = useHistoryOverlay("kanji-chip");
-  const open = overlay.value ? (getKanjiEntry(overlay.value) ?? null) : null;
   const learned = useKanjiProgressStore((s) => s.learned);
   const entries = kanjiInText(text);
   if (entries.length === 0) return null;
@@ -38,11 +37,11 @@ function KanjiChips({ text, className = "" }: { text: string; className?: string
         ))}
       </div>
       <KanjiDetailSheet
-        entry={open}
+        char={overlay.value}
         onClose={overlay.close}
         // 활용 단어로 떠날 때는 닫지 않는다(useSentenceDialogs와 같은 이유) — 뒤로가기로 돌아온다.
         onLeave={() => {}}
-        onSelectKanji={(next) => overlay.open(next.kanji)}
+        onSelectChar={overlay.open}
       />
     </>
   );

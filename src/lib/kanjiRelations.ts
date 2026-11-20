@@ -40,14 +40,63 @@ export function relationsFor(
   return { similar, parts: take(row.p), usedIn: take(row.u) };
 }
 
-// 70KB라 한자 상세를 열 때만 받는다(kanjivg.ts와 같은 방식 — 호출부를 <Suspense>로 감쌀 것).
-let relationsPromise: Promise<KanjiRelationsData> | null = null;
+/**
+ * 부수 — 亻·氵·艹·⻌처럼 앱 한자 목록에는 없지만 한자의 부수로 쓰이는 모양(`kanji-radicals.json`, 64개).
+ * 빌드 스크립트가 KanjiVG(자리·원래 글자)와 KANJIDIC2(뜻·한국 한자음·부수 번호)에서 만든다.
+ */
+export type RadicalInfo = {
+  /** 원래 글자(亻 → 人). 부수 번호가 같을 때만 있다. */
+  o?: string;
+  /** 강희 부수 번호 */
+  n?: number;
+  /** KanjiVG 자리(left·top·nyo…) — 가장 자주 놓이는 곳 */
+  pos?: string;
+  /** 이 모양 자체의 뜻(KANJIDIC2, 영어) */
+  m?: string[];
+  /** 원래 글자의 뜻 */
+  om?: string[];
+  /** 한국 한자음(이 모양, 없으면 원래 글자) */
+  k?: string;
+  /** 이 부수가 바로 밑 부품으로 들어간 앱 한자 — 전부, 쉬운 급수·흔한 순 */
+  u: string;
+};
+export type KanjiRadicalsData = Record<string, RadicalInfo>;
 
-function loadRelations(): Promise<KanjiRelationsData> {
-  relationsPromise ??= import("../data/kanji-relations.json").then((m) => m.default as KanjiRelationsData);
-  return relationsPromise;
+/**
+ * 부수가 놓이는 자리의 이름. 한국에서 부수 자리를 부르는 일반 용어라(변·방·머리·발…) 사전 데이터가 아니라
+ * 화면 문구로 둔다. 모르는 자리(none 등)는 이름을 붙이지 않는다.
+ */
+export const RADICAL_POSITION_LABEL: Record<string, string> = {
+  left: "변 — 왼쪽",
+  right: "방 — 오른쪽",
+  top: "머리 — 위",
+  bottom: "발 — 아래",
+  kamae: "몸 — 둘러쌈",
+  tare: "엄 — 위와 왼쪽",
+  nyo: "받침 — 왼쪽과 아래",
+};
+
+/** 이 한자가 부수로 쓰일 때의 모양들(人 → 亻). */
+export function radicalFormsOf(radicals: KanjiRadicalsData, kanji: string): string[] {
+  return Object.keys(radicals).filter((r) => radicals[r].o === kanji);
 }
 
-export function useKanjiRelationsData(): KanjiRelationsData {
-  return use(loadRelations());
+// 한자 상세를 열 때만 받는다(kanjivg.ts와 같은 방식 — 호출부를 <Suspense>로 감쌀 것).
+// 관계(약 70KB)와 부수(약 10KB)는 늘 같이 쓰므로 한 번에 받는다.
+export type KanjiStructureData = { relations: KanjiRelationsData; radicals: KanjiRadicalsData };
+let structurePromise: Promise<KanjiStructureData> | null = null;
+
+function loadStructure(): Promise<KanjiStructureData> {
+  structurePromise ??= Promise.all([
+    import("../data/kanji-relations.json"),
+    import("../data/kanji-radicals.json"),
+  ]).then(([r, d]) => ({
+    relations: r.default as KanjiRelationsData,
+    radicals: d.default as KanjiRadicalsData,
+  }));
+  return structurePromise;
+}
+
+export function useKanjiStructureData(): KanjiStructureData {
+  return use(loadStructure());
 }

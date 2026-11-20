@@ -74,6 +74,7 @@ WebGPU에서 돌리는 Gemma 4. Chrome 전용 앱이 아니다("AI 안내 흐름
 
   - 비슷한 한자·부품 관계(`kanjiRelations` + `kanji-relations.json`) — 같은 부수만 겹치는 글자(読/調)가
     "비슷한 한자"로 뜨거나 同/向 같은 진짜 쌍이 빠져도 화면은 그럴듯하다. 고르는 기준값은 빌드 스크립트에 있다.
+    부수(`kanji-radicals.json`)도 같은 파일 — 소리 부품(侖)이 "부수"로 뜨거나 들어간 한자가 부품 칸과 어긋나도 조용하다.
 
   - 학습 달력(`studyCalendar`) — 날짜를 UTC로 자르거나 달 경계에서 이웃 날을 문자열로 따지면
     달력이 하루씩 밀리거나 연속 기록이 끊겨 보인다. 화면은 그럴듯하다.
@@ -222,7 +223,8 @@ src/components/    Layout(AnimatedOutlet로 페이지 전환, 상단바에 Gamif
                        ConjugationDrillSheet(단어장 동사로 푸는 활용 연습) ·
                        WeakReviewSheet(약한 한자·단어 모아 풀기 — 단어장에서 lazy로 연다) ·
                        KanjiChips(단어·검색어에 든 한자 칩 → KanjiDetailSheet — 단어 상세·사전 검색 결과) ·
-                       KanjiRelations(한자 상세의 비슷한 한자·부품 칩)
+                       KanjiRelations(한자 상세의 비슷한 한자·부품·부수 칩 — CharChip) ·
+                       RadicalDetail(부수 상세 — 亻·艹처럼 앱 한자가 아닌 부수, 한자 시트·패널이 대신 그린다)
                      AI 안내: PromptApiUnsupportedNotice(내장 AI 불가) ·
                        GemmaEngineNotice(Gemma를 골랐는데 못 쓸 때) ·
                        PromptApiTroubleshootDialog(런타임 실패) ·
@@ -325,7 +327,7 @@ src/lib/           정적 데이터 조회 헬퍼(kanji.ts, kanjivg.ts, dictiona
                      grammarPatterns.test.ts · kanaPronunciation.test.ts · speechRecognition.test.ts · kanaPhonemes.test.ts · srs.test.ts ·
                      teacherPractice.test.ts · backup.test.ts · verbConjugation.test.ts ·
                      conjugationDrill.test.ts · weakReview.test.ts · weakReviewQuiz.test.ts ·
-                     sentenceReview.test.ts · kanjiWriting.test.ts · kanjiRelations.test.ts · studyCalendar.test.ts ·
+                     sentenceReview.test.ts · kanjiWriting.test.ts · kanjiRelations.test.ts(부수 포함) · studyCalendar.test.ts ·
                      teacherCommands.test.ts · unitCheck.test.ts · appViewport.test.ts ·
                      chatHistory.test.ts · teacherPrompts.test.ts · modelReadings.test.ts · japaneseVoices.test.ts ·
                      levelTestBank.test.ts · levelTest/(adaptive·result·questions·run·history·comment).test.ts
@@ -1957,6 +1959,17 @@ index.html의 viewport에 `interactive-widget=resizes-content`도 넣었다(Andr
   - 헤드리스로 기록 상태(`history.state`)를 확인했다. 미리보기 창이 가려져 있으면 rAF가 0이라 framer의 퇴장·페이지
     전환 애니메이션이 끝나지 않는다 — 그때 남은 `[data-modal]`(opacity 0)은 코드 문제가 아니다.
   - 한계: 부품 구조로 못 잡는 획 하나 차이(日/目 — 목록에 없다)와, 부품을 공유하지만 덜 닮은 쌍(困/床)이 남아 있다.
+- **부수 상세**(`RadicalDetail` / `kanji-radicals.json`, 사용자 요청): 亻·氵·艹·⻌처럼 앱 한자 목록(kanji.json)에 없지만
+  부수로 쓰이는 64개. 한자 상세의 "들어 있는 한자·부수" 칸에 "부수" 꼬리표 칩으로 뜨고, 누르면 큰 글자·원래 글자(亻 → 人)·
+  자리(변·머리·받침…)·뜻·한국 한자음·강희 부수 번호·**이 부수가 들어간 한자 전부(급수별)**가 나온다. 人 같은 원래 글자의
+  상세에는 "부수로 쓸 때의 모양" 칸이 생긴다. 전부 데이터다 — 자리·원래 글자·들어간 한자는 KanjiVG, 뜻·한국 한자음·번호는
+  KANJIDIC2(빌드에 `.cache/kanjidic2-en.json`이 필요하다). 자리 이름(변·방…)만 화면 문구(`RADICAL_POSITION_LABEL`).
+  - **부수로 치는 기준은 빌드 스크립트에 있다**: 앱 한자 3자 이상의 바로 밑 부품 + KanjiVG가 2번 이상 `kvg:radical`로 표시 +
+    가나가 아님. 표시 조건이 없으면 소리 부품(侖·莫)이, 가나 조건이 없으면 マ·つ 모양이 부수가 됐다. 원래 글자는
+    `kvg:original`인데 KANJIDIC2 부수 번호가 다르면 버린다(儿을 八로 적은 곳이 있다).
+  - **열기는 한자와 같은 길이다** — 한자 페이지는 `?k=亻`(push), 다른 자리는 같은 `useHistoryOverlay`. 그래서 시트는
+    `KanjiDetailSheet` 하나가 `char`를 받아 앱 한자면 `KanjiDetail`, 아니면 `RadicalDetail`을 그린다(넓은 화면 패널도 같다).
+    한자 ↔ 부수를 오가도 뒤로가기가 한 칸씩 돌아온다. 부수에는 옆 글자 넘기기·획순·학습 완료가 없다.
 - 획순 애니메이션은 `KanjiStrokeOrder`가 `kanjivg.json`의 path를 Framer Motion `motion.path`의
   `pathLength` 애니메이션으로 순서대로 그린다. 다시보기는 `key`를 바꿔 강제 리마운트하는 방식.
   KanjiVG 데이터가 없는 한자는 문자만 정적으로 표시하는 폴백이 있다.

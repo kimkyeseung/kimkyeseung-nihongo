@@ -6,8 +6,9 @@ import KanjiWritingPad from "./KanjiWritingPad";
 import SegmentedTabs from "./SegmentedTabs";
 import LoadingMascot from "./LoadingMascot";
 import KanjiRelations from "./KanjiRelations";
+import RadicalDetail from "./RadicalDetail";
 import { findWordsContainingKanji, displayMeaning } from "../lib/dictionary";
-import { getKoreanReadingForWord } from "../lib/kanji";
+import { getKanjiEntry, getKoreanReadingForWord } from "../lib/kanji";
 import { useWordLink } from "../hooks/useWordLink";
 import { useKanjiProgressStore } from "../stores/kanjiProgressStore";
 import { useGamificationStore } from "../stores/gamificationStore";
@@ -28,31 +29,38 @@ export type KanjiSheetNav = {
   onNext?: () => void;
 };
 
+/**
+ * 한자 상세 시트. `char`가 앱 한자면 한자 상세, 부수(亻·艹…)면 부수 상세(`RadicalDetail`)를 그린다 —
+ * 칩을 눌러 한자와 부수를 오가는 길이 같은 방문 기록 한 줄이라 시트도 하나다.
+ */
 function KanjiDetailSheet({
-  entry,
+  char,
   onClose,
   onLeave = onClose,
   nav,
-  onSelectKanji,
+  onSelectChar,
 }: {
-  entry: KanjiEntry | null;
+  char: string | null;
   onClose: () => void;
   /** 활용 단어를 눌러 단어 상세로 떠날 때. 기본은 닫기. */
   onLeave?: () => void;
+  /** 한자일 때만 쓴다. */
   nav?: KanjiSheetNav;
   /**
-   * 비슷한 한자·부품 칩을 눌렀을 때. **방문 기록에 한 칸 쌓을 것** — 뒤로가기가 앞 글자로 돌아와야 한다
+   * 비슷한 한자·부품·부수 칩을 눌렀을 때. **방문 기록에 한 칸 쌓을 것** — 뒤로가기가 앞 글자로 돌아와야 한다
    * (예전엔 갈아끼우거나 시트 안에서만 바꿔서, 뒤로가기가 한자 목록·사전으로 떨어졌다. 실제로 보고받았다).
    * 한자 페이지는 `?k=`를 push하고, 다른 자리는 `useHistoryOverlay`의 `open`을 다시 부른다.
    */
-  onSelectKanji: (entry: KanjiEntry) => void;
+  onSelectChar: (char: string) => void;
 }) {
   // 떠 있는 동안 뒤쪽 본문의 스크롤을 멈춘다(useScrollLock).
-  useScrollLock(entry !== null);
+  useScrollLock(char !== null);
+  const entry = char ? getKanjiEntry(char) : undefined;
+  const sheetRef = useRef<HTMLDivElement>(null);
 
   return (
     <AnimatePresence>
-      {entry && (
+      {char && (
         <motion.div
           data-modal
           className="fixed inset-0 z-20 flex items-end justify-center bg-black/30 sm:items-center"
@@ -64,20 +72,34 @@ function KanjiDetailSheet({
           <motion.div
             // 내용이 늘 화면보다 길어서 85%에서 멈추지 않고 거의 끝까지 키운다(index.css의 data-sheet-tall).
             data-sheet-tall
+            ref={sheetRef}
             className="max-h-[calc(100svh-1.5rem)] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-6 sm:rounded-3xl"
             initial={{ y: 40, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 40, opacity: 0 }}
             onClick={(e) => e.stopPropagation()}
           >
-            <KanjiDetail
-              entry={entry}
-              nav={nav}
-              onClose={onClose}
-              onLeave={onLeave}
-              onSelectKanji={onSelectKanji}
-              swipeable
-            />
+            {entry ? (
+              <KanjiDetail
+                entry={entry}
+                nav={nav}
+                onClose={onClose}
+                onLeave={onLeave}
+                onSelectChar={onSelectChar}
+                swipeable
+              />
+            ) : (
+              <Suspense fallback={<LoadingMascot />}>
+                <RadicalDetail
+                  char={char}
+                  onClose={onClose}
+                  onSelect={(next) => {
+                    onSelectChar(next);
+                    sheetRef.current?.scrollTo({ top: 0 });
+                  }}
+                />
+              </Suspense>
+            )}
           </motion.div>
         </motion.div>
       )}
@@ -96,12 +118,12 @@ export function KanjiDetail({
   onLeave,
   swipeable = false,
   strokeSize = 180,
-  onSelectKanji,
+  onSelectChar,
 }: {
   entry: KanjiEntry;
   nav?: KanjiSheetNav;
-  /** 비슷한 한자·부품 칩을 눌렀을 때. 없으면 칩을 그리지 않는다. */
-  onSelectKanji?: (entry: KanjiEntry) => void;
+  /** 비슷한 한자·부품·부수 칩을 눌렀을 때. 없으면 칩을 그리지 않는다. */
+  onSelectChar?: (char: string) => void;
   /** 없으면 닫기 버튼을 그리지 않는다(넓은 화면의 패널은 닫을 게 없다). */
   onClose?: () => void;
   onLeave?: () => void;
@@ -285,7 +307,7 @@ export function KanjiDetail({
 
         <p className="mt-3 text-gray-600">{entry.meaning.join(", ")}</p>
 
-        {onSelectKanji && (
+        {onSelectChar && (
           // 데이터(70KB)를 받는 동안은 비워 둔다 — 아래 활용 단어가 먼저 보여도 된다.
           <Suspense fallback={null}>
             <KanjiRelations
@@ -293,7 +315,7 @@ export function KanjiDetail({
               onSelect={(next) => {
                 // 건너간 글자는 옆에서 미끄러져 오지 않는다(넘김이 아니다).
                 setDirection(0);
-                onSelectKanji(next);
+                onSelectChar(next);
                 // 칩은 상세 아래쪽에 있다 — 그대로 두면 바뀐 글자의 획순이 화면 위로 밀려나 있다.
                 rootRef.current?.closest(".overflow-y-auto")?.scrollTo({ top: 0 });
               }}

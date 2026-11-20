@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { getKanjiByLevel, getKanjiEntry } from "../lib/kanji";
@@ -6,10 +6,12 @@ import { useKanjiProgressStore } from "../stores/kanjiProgressStore";
 import { useKanjiView, type KanjiFilter } from "../stores/pageStateStore";
 import KanjiDetailSheet, { KanjiDetail } from "../components/KanjiDetailSheet";
 import KanjiQuizSheet from "../components/KanjiQuizSheet";
+import RadicalDetail from "../components/RadicalDetail";
+import type { KanjiEntry } from "../types/kanji";
+import LoadingMascot from "../components/LoadingMascot";
 import SegmentedTabs from "../components/SegmentedTabs";
 import { useMediaQuery, WIDE_SCREEN_QUERY } from "../hooks/useMediaQuery";
 import { JLPT_LEVELS, type JlptLevel } from "../types/jlpt";
-import type { KanjiEntry } from "../types/kanji";
 
 function KanjiPage() {
   // 보고 있던 급수는 페이지를 떠나도 유지된다(pageStateStore 주석 참고).
@@ -96,6 +98,8 @@ function KanjiPage() {
   const panelEntry =
     selected && selected.jlptLevel === level ? selected : (visibleKanji[0] ?? levelKanji[0] ?? null);
   const shownEntry = isWide ? panelEntry : selected;
+  // 주소의 글자가 앱 한자가 아니면 부수다(아니면 RadicalDetail이 "정보가 없어요"를 보여준다).
+  const panelRadical = selectedChar && !selected ? selectedChar : null;
 
   // 넘겨 보기는 그 글자의 급수 목록 안에서 한다(보통은 지금 보는 급수와 같다 — 다른 급수의 글자를
   // 주소로 직접 연 경우에도 그 급수 안에서 넘어가게). 필터와는 상관없이 급수 전체를 넘긴다.
@@ -106,8 +110,9 @@ function KanjiPage() {
   // 同 → 向으로 건너간 뒤 뒤로가기를 누르면 同이 아니라 한자 목록으로 떨어졌다(실제로 보고받았다). 넘기기는
   // "목록을 훑는 것"이지만 건너가기는 다른 글자를 찾아가는 것이다. 넓은 화면도 같다(뒤로가기가 앞 글자 패널로).
   // 다른 급수의 글자면 넓은 화면은 위 effect가 격자 급수를 맞춘다.
-  function jumpToKanji(k: KanjiEntry) {
-    setSearchParams({ k: k.kanji }, { state: isWide ? null : { kanjiSheet: sheetDepth + 1 } });
+  // 부수(亻·艹…)도 같은 `?k=`로 연다 — 앱 한자가 아니면 시트·패널이 부수 상세를 그린다.
+  function jumpToKanji(char: string) {
+    setSearchParams({ k: char }, { state: isWide ? null : { kanjiSheet: sheetDepth + 1 } });
   }
 
   function moveKanji(delta: number) {
@@ -249,10 +254,18 @@ function KanjiPage() {
         {/* 격자가 길어도 패널은 따라 내려온다(스크롤 컨테이너는 Layout의 <main>). 높이는 오십음도
             패널과 같은 계산으로 묶고(맨 위일 때 패널 위의 제목 줄까지 빼서 바닥이 안 잘리게), 넘치면
             상세 카드 안에서 스크롤한다. */}
-        {isWide && panelEntry && (
+        {isWide && (panelRadical || panelEntry) && (
           <aside className="sticky top-6 flex max-h-[calc(var(--app-height,100svh)-11.5rem)] flex-col">
             <div className="min-h-0 overflow-y-auto rounded-3xl border-2 border-primary/10 bg-white p-6 shadow-sm">
-              <KanjiDetail entry={panelEntry} nav={nav} strokeSize={200} onSelectKanji={jumpToKanji} />
+              {panelRadical ? (
+                <Suspense fallback={<LoadingMascot />}>
+                  <RadicalDetail char={panelRadical} onSelect={jumpToKanji} />
+                </Suspense>
+              ) : (
+                panelEntry && (
+                  <KanjiDetail entry={panelEntry} nav={nav} strokeSize={200} onSelectChar={jumpToKanji} />
+                )
+              )}
             </div>
             <p className="mt-2 shrink-0 text-center text-xs text-gray-400">← → 키로 옆 글자를 넘겨 볼 수 있어요</p>
           </aside>
@@ -261,14 +274,14 @@ function KanjiPage() {
 
       {/* 넓은 화면에서는 패널이 대신하므로 시트를 띄우지 않는다. */}
       <KanjiDetailSheet
-        entry={isWide ? null : selected}
+        char={isWide ? null : selectedChar}
         onClose={closeKanji}
         // 활용 단어로 갈 때는 시트를 닫지 않는다 — 닫기(navigate(-1))와 단어 상세로 가는 push가
         // 겹치면 뒤로가기가 먼저 처리되어 엉뚱한 곳에 떨어진다. 이대로 두면 단어 상세에서 뒤로가기로
         // 보던 한자 상세에 돌아온다.
         onLeave={() => {}}
         nav={nav}
-        onSelectKanji={jumpToKanji}
+        onSelectChar={jumpToKanji}
       />
       <KanjiQuizSheet key={quizSessionId} pool={quizPool} onClose={() => setQuizPool(null)} />
     </div>

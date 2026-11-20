@@ -85,12 +85,15 @@ function parseStructure(char, block) {
   const elementStrokes = new Map(); // 부품 → 획 수(여러 번 나오면 가장 큰 것)
   const positions = new Map(); // 부품 → 놓인 자리들(left·right·kamae…, 표시가 없으면 "none")
   const directParts = new Set(); // 뿌리 바로 밑의 부품(한 단계만 — 読의 言·売, 売 안의 士는 아니다)
+  const directInfo = new Map(); // 뿌리 바로 밑 부품 → 그 자리·원래 글자(亻 → left·人) — 부수 페이지용
   const tagRe = /<g\b([^>]*)>|<\/g>|<path\b/g;
   let t;
   while ((t = tagRe.exec(block))) {
     if (t[0].startsWith("<g")) {
       const el = /kvg:element="([^"]+)"/.exec(t[1]);
       const pos = /kvg:position="([^"]+)"/.exec(t[1]);
+      const orig = /kvg:original="([^"]+)"/.exec(t[1]);
+      const asRadical = /kvg:radical="/.test(t[1]);
       // 변·머리 안에 든 부품도 변·머리다 — 私의 왼쪽 禾 안의 木은 자기 자리가 "bottom"이어도
       // 글자 전체로 보면 왼쪽 변에 있다.
       const parentSide = stack.length > 0 && stack[stack.length - 1].side;
@@ -102,6 +105,8 @@ function parseStructure(char, block) {
         // 뿌리 바로 밑의 부품인가 — 사이에 부품 이름이 붙은 묶음이 없어야 한다(이름 없는 묶음은 건너뛴다.
         // 向의 丿·冂를 묶은 이름 없는 kamae 묶음 같은 것).
         direct: !stack.slice(1).some((g) => g.el),
+        orig: orig ? orig[1] : null,
+        asRadical,
         count: 0,
       });
     } else if (t[0] === "</g>") {
@@ -113,7 +118,10 @@ function parseStructure(char, block) {
           elementStrokes.set(g.el, Math.max(elementStrokes.get(g.el) ?? 0, g.count));
           if (!positions.has(g.el)) positions.set(g.el, new Set());
           positions.get(g.el).add(g.pos ?? "none");
-          if (g.direct) directParts.add(g.el);
+          if (g.direct) {
+            directParts.add(g.el);
+            directInfo.set(g.el, { pos: g.pos, orig: g.orig, asRadical: g.asRadical });
+          }
         }
       }
     } else {
@@ -125,7 +133,7 @@ function parseStructure(char, block) {
   const strokeEls = strokes.map((gs) =>
     gs.filter((g) => elementStrokes.has(g.el)).map((g) => ({ el: g.el, pos: g.pos, side: g.side }))
   );
-  return { strokeEls, elements: elementStrokes, positions, directParts };
+  return { strokeEls, elements: elementStrokes, positions, directParts, directInfo };
 }
 
 /** a의 획 가운데 b와 같이 가진 부품(또는 b 자체)에 들어간 획 수. */
@@ -185,6 +193,106 @@ function byFamiliarity(a, b) {
   return la - lb || fa - fb;
 }
 
+// ── 부수(한자가 아닌 부품) ─────────────────────────────────────────────────────────────
+// 亻·氵·艹·宀처럼 앱 한자 목록(kanji.json)에 없지만 한자의 바로 밑 부품으로 자주 쓰이는 모양. 사용자 요청으로
+// 이것들도 상세(뜻·원래 글자·자리·들어간 한자)를 갖는다. 전부 데이터에서 온다(LLM 아님):
+//   - 자리·원래 글자: KanjiVG의 kvg:position·kvg:original(亻 → left·人)
+//   - 뜻·한국 한자음·부수 번호: KANJIDIC2의 그 글자 항목. 원래 글자가 KanjiVG에 없으면 부수 번호를 유니코드
+//     강희 부수 블록(U+2F00 + 번호 - 1)의 NFKC로 찾는다(冫 → 15 → 冫 자신이라 원래 글자 없음).
+const kanjidicPath = path.join(CACHE_DIR, "kanjidic2-en.json");
+if (!fs.existsSync(kanjidicPath)) {
+  console.error(`필요한 파일이 없습니다: ${kanjidicPath}`);
+  console.error("먼저 실행: bash scripts/data/download.sh");
+  process.exit(1);
+}
+const kanjidic = new Map(
+  JSON.parse(fs.readFileSync(kanjidicPath, "utf-8")).characters.map((c) => [c.literal, c])
+);
+function kanjidicInfo(ch) {
+  const c = kanjidic.get(ch);
+  if (!c) return null;
+  const group = c.readingMeaning?.groups?.[0];
+  const meanings = (group?.meanings ?? []).filter((m) => m.lang === "en").map((m) => m.value);
+  const korean = (group?.readings ?? []).filter((r) => r.type === "korean_h").map((r) => r.value);
+  const radical = (c.radicals ?? []).find((r) => r.type === "classical")?.value ?? null;
+  return { meanings, korean, radical };
+}
+function kangxiChar(n) {
+  return String.fromCodePoint(0x2f00 + n - 1).normalize("NFKC");
+}
+
+const RADICAL_MIN_USES = 3;
+// 그 한자의 "부수"로 표시된(kvg:radical) 횟수. 이게 없는 부품은 소리 부분(侖·莫·喿)이나 가타카나 모양(マ)이라
+// 부수 페이지로 만들지 않는다.
+const RADICAL_MIN_MARKED = 2;
+const KANA = /[぀-ヿ]/;
+const radicalMarked = new Map(); // 부품 → 부수로 표시된 횟수
+const radicalUses = new Map(); // 부품 → [쓰인 한자]
+const radicalPos = new Map(); // 부품 → {자리: 횟수}
+const radicalOrig = new Map(); // 부품 → {원래 글자: 횟수}
+for (const c of chars) {
+  for (const [el, d] of STRUCT[c].directInfo) {
+    if (info.has(el)) continue;
+    if (!radicalUses.has(el)) {
+      radicalUses.set(el, []);
+      radicalPos.set(el, {});
+      radicalOrig.set(el, {});
+    }
+    radicalUses.get(el).push(c);
+    if (d.asRadical) radicalMarked.set(el, (radicalMarked.get(el) ?? 0) + 1);
+    const p = radicalPos.get(el);
+    p[d.pos ?? "none"] = (p[d.pos ?? "none"] ?? 0) + 1;
+    if (d.orig) {
+      const o = radicalOrig.get(el);
+      o[d.orig] = (o[d.orig] ?? 0) + 1;
+    }
+  }
+}
+const mostCommon = (counts) => Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+
+const radicals = {};
+for (const [el, uses] of radicalUses) {
+  if (uses.length < RADICAL_MIN_USES) continue;
+  if ((radicalMarked.get(el) ?? 0) < RADICAL_MIN_MARKED || KANA.test(el)) continue;
+  const own = kanjidicInfo(el);
+  let orig = mostCommon(radicalOrig.get(el));
+  if (orig && KANA.test(orig)) orig = null;
+  if (!orig && own?.radical) {
+    const k = kangxiChar(own.radical);
+    if (k !== el) orig = k;
+  }
+  if (orig === el) orig = null;
+  // 원래 글자는 부수 번호가 같을 때만 믿는다 — KanjiVG가 儿에 八을 적어 둔 글자가 있는데, 儿(10)과 八(12)은
+  // 다른 부수다. 한쪽에 번호가 없으면(⻌ — KANJIDIC에 항목이 없다) KanjiVG를 그대로 따른다.
+  let origInfo = orig ? kanjidicInfo(orig) : null;
+  if (orig && own?.radical && origInfo?.radical && own.radical !== origInfo.radical) {
+    orig = null;
+    origInfo = null;
+  }
+  // "radical number 9"·"variant of radical 125"처럼 번호만 말하는 줄은 뜻이 아니다. "water radical (no. 85)"는
+  // 이름은 남기고 번호 꼬리만 뗀다(번호는 n으로 따로 보여준다). 원본엔 괄호가 안 닫힌 줄·"n. 78"·"no.47"도 있다.
+  const cleanMeanings = (list) =>
+    list
+      .filter((m) => !/^(radical number \d+|variant of radical \d+)$/i.test(m))
+      .map((m) => m.replace(/\s*\(no?\.\s*\d+\)?\s*$/i, "").trim())
+      .filter((m, i, all) => m && all.indexOf(m) === i);
+  const meanings = cleanMeanings(own?.meanings ?? []);
+  const origMeanings = cleanMeanings(origInfo?.meanings ?? []);
+  const pos = mostCommon(radicalPos.get(el));
+  uses.sort(byFamiliarity);
+  radicals[el] = {
+    ...(orig ? { o: orig } : {}),
+    ...(own?.radical || origInfo?.radical ? { n: own?.radical ?? origInfo?.radical } : {}),
+    ...(pos && pos !== "none" ? { pos } : {}),
+    ...(meanings.length ? { m: meanings } : {}),
+    ...(origMeanings.length ? { om: origMeanings.slice(0, 3) } : {}),
+    ...((own?.korean.length ? own.korean : origInfo?.korean ?? []).length
+      ? { k: (own?.korean.length ? own.korean : origInfo.korean)[0] }
+      : {}),
+    u: uses.join(""),
+  };
+}
+
 const result = {};
 const usedIn = new Map();
 
@@ -192,9 +300,11 @@ for (const c of chars) {
   const n = STRUCT[c].strokeEls.length;
   // 부품 관계는 한 단계만 본다(사용자 요청). 끝까지 내려가면 口·日 같은 기본 한자가 거의 모든 글자에
   // 들어간 한자로 잡혀 목록이 그것들로 찼다. 그래서 読에는 言·売만, 士는 売 쪽에서 본다.
-  const parts = [...STRUCT[c].directParts].filter((e) => info.has(e) && STRUCT[e]);
+  // 앱 한자 목록에 없는 부품은 위의 부수(亻·氵…)일 때만 싣는다 — 누르면 부수 상세로 간다.
+  const parts = [...STRUCT[c].directParts].filter((e) => (info.has(e) && STRUCT[e]) || radicals[e]);
   parts.sort((a, b) => STRUCT[c].elements.get(b) - STRUCT[c].elements.get(a));
   for (const p of parts) {
+    if (radicals[p]) continue; // 부수의 "들어간 한자"는 kanji-radicals.json이 통째로 갖는다.
     if (!usedIn.has(p)) usedIn.set(p, []);
     usedIn.get(p).push(c);
   }
@@ -241,3 +351,6 @@ const count = (k) => Object.values(result).filter((e) => e[k]).length;
 console.log(
   `kanji-relations.json: ${Object.keys(result).length}자 (비슷한 한자 ${count("s")} · 부품 ${count("p")} · 들어간 한자 ${count("u")})`
 );
+
+fs.writeFileSync(path.join(OUT_DIR, "kanji-radicals.json"), JSON.stringify(radicals));
+console.log(`kanji-radicals.json: 부수 ${Object.keys(radicals).length}개 (${Object.keys(radicals).join("")})`);
