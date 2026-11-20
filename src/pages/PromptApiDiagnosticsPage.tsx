@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import ChromeLink from "../components/ChromeLink";
 import LoadingMascot from "../components/LoadingMascot";
 import { renderWithChromeLinks } from "../lib/chromeLinks";
-import { GEMMA_MODEL, formatBytes } from "../lib/gemmaModel";
+import { DEFAULT_GEMMA_MODEL, formatBytes } from "../lib/gemmaModel";
 import { builtinUnavailableReason } from "../lib/aiCapability";
 import { useAiCapability } from "../hooks/useAiCapability";
 import {
@@ -47,7 +47,7 @@ function CapabilitySummary() {
         <p className="font-bold text-primary">✅ 이 브라우저에서 AI 기능을 쓸 수 있어요.</p>
         <p className="mt-1">
           Chrome 내장 AI를 쓸 수 있는 상태입니다. 더 자연스러운 답변을 원하시면 대문에서{" "}
-          {GEMMA_MODEL.label}({formatBytes(GEMMA_MODEL.bytes)})을 받아 바꿔 쓸 수도 있어요.
+          {DEFAULT_GEMMA_MODEL.label}({formatBytes(DEFAULT_GEMMA_MODEL.bytes)})을 받아 바꿔 쓸 수도 있어요.
         </p>
       </div>
     );
@@ -59,7 +59,7 @@ function CapabilitySummary() {
         <p className="font-bold text-info">🧠 내장 AI는 못 쓰지만, 방법이 있어요.</p>
         <p className="mt-1">{builtinUnavailableReason(capability)}</p>
         <p className="mt-1">
-          대신 {GEMMA_MODEL.label} 모델({formatBytes(GEMMA_MODEL.bytes)})을 한 번 내려받으면 회화·작문·선생님
+          대신 {DEFAULT_GEMMA_MODEL.label} 모델({formatBytes(DEFAULT_GEMMA_MODEL.bytes)})을 한 번 내려받으면 회화·작문·선생님
           기능을 이 브라우저에서 그대로 쓸 수 있습니다.
         </p>
         <Link

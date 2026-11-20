@@ -1,6 +1,7 @@
 import type { Conversation, Engine, Message } from "@litert-lm/core";
 import type { ChatTurn } from "./chatHistory";
-import { getCachedModelFile } from "./gemmaModel";
+import { selectedGemmaModel } from "../stores/aiEngineStore";
+import { getCachedModelFile, type GemmaModelId } from "./gemmaModel";
 
 /**
  * LiteRT-LM(WebGPU) 위에서 도는 Gemma 4 엔진 어댑터.
@@ -49,6 +50,8 @@ export const GEMMA_MAX_TOKENS = 8192;
 // 모델 2GB를 GPU에 올리는 건 엔진 1개당 한 번뿐이어야 한다. 엔진은 앱 전체에서 하나만 두고,
 // 시나리오별 세션은 그 엔진에서 파생되는 Conversation으로 만든다(만들고 지우는 비용이 싸다).
 let enginePromise: Promise<Engine> | null = null;
+/** 지금 떠 있는(또는 뜨는 중인) 엔진의 모델. 고른 모델이 바뀌면 엔진을 갈아끼운다. */
+let engineModelId: GemmaModelId | null = null;
 
 /**
  * 엔진이 새로 뜰 때마다 1씩 오른다. 세션은 만들어질 때의 세대를 기억해 두고, 세대가 바뀌었으면
@@ -60,16 +63,26 @@ let engineGeneration = 0;
 let freshRuntimeOnNextLoad = false;
 
 /**
- * 받아둔 모델 파일로 엔진을 띄운다(이미 떠 있으면 그대로 재사용).
+ * 지금 고른 모델(aiEngineStore의 gemmaModel)로 엔진을 띄운다(이미 떠 있으면 그대로 재사용).
  * 모델이 아직 없으면 에러 — 호출 전에 대문에서 내려받아야 한다.
+ *
+ * **다른 모델이 떠 있으면 먼저 내린다.** 2~3GB짜리 둘을 GPU에 같이 올릴 수는 없다. 세대를 올리므로
+ * 옛 엔진 위의 세션은 전부 isStale()이 되어 다음 메시지에서 새 엔진으로 다시 만들어진다.
  */
 export function loadGemmaEngine(): Promise<Engine> {
-  if (enginePromise) return enginePromise;
+  const model = selectedGemmaModel();
+  if (enginePromise && engineModelId === model.id) return enginePromise;
+  const previous = enginePromise;
+  engineModelId = model.id;
   const generation = ++engineGeneration;
 
   const pending = (async () => {
-    const file = await getCachedModelFile();
-    if (!file) throw new Error("Gemma 4 모델이 아직 내려받아지지 않았습니다.");
+    if (previous) {
+      const old = await previous.catch(() => null);
+      await old?.delete().catch(() => {});
+    }
+    const file = await getCachedModelFile(model);
+    if (!file) throw new Error(`${model.label} 모델이 아직 내려받아지지 않았습니다.`);
 
     // 패키지가 WASM을 함께 들고 와서 무겁다 — 동적 import로 진입 청크와 분리한다.
     const { Engine, loadLiteRtLm, unloadLiteRtLm, getGlobalLiteRtLm } = await import(
@@ -107,7 +120,10 @@ export function loadGemmaEngine(): Promise<Engine> {
   // 실패한 Promise를 캐시해두면 다시 시도할 수 없으므로 실패 시 캐시를 비운다.
   // (그 사이 다른 엔진으로 갈아탔으면 그쪽은 건드리지 않는다.)
   pending.catch(() => {
-    if (enginePromise === pending) enginePromise = null;
+    if (enginePromise === pending) {
+      enginePromise = null;
+      engineModelId = null;
+    }
   });
 
   return pending;
@@ -117,6 +133,9 @@ export function loadGemmaEngine(): Promise<Engine> {
 export async function unloadGemmaEngine(): Promise<void> {
   const pending = enginePromise;
   enginePromise = null;
+  engineModelId = null;
+  // 이 엔진 위의 세션이 내려간 엔진을 계속 쓰지 않게 한다.
+  engineGeneration++;
   if (!pending) return;
   const engine = await pending.catch(() => null);
   await engine?.delete();
@@ -142,6 +161,7 @@ export async function unloadGemmaEngine(): Promise<void> {
 export function discardGemmaEngine(): void {
   const pending = enginePromise;
   enginePromise = null;
+  engineModelId = null;
   // 세대를 올려 두면 이 엔진 위에서 만든 세션이 전부 isStale()이 된다.
   engineGeneration++;
   if (!pending) return;

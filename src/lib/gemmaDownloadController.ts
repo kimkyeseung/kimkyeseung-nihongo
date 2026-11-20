@@ -1,4 +1,4 @@
-import { useAiEngineStore } from "../stores/aiEngineStore";
+import { selectedGemmaModel, useAiEngineStore } from "../stores/aiEngineStore";
 import { useGemmaDownloadStore } from "../stores/gemmaDownloadStore";
 import { unloadGemmaEngine } from "./gemmaEngine";
 import {
@@ -10,7 +10,10 @@ import {
   getPartialBytes,
   isOpfsSupported,
   isWebGpuSupported,
+  listInstalledGemmaModels,
   type DownloadProgress,
+  type GemmaModelId,
+  type GemmaModelSpec,
 } from "./gemmaModel";
 import { isPromptApiSupported } from "./languageModel";
 import { holdScreenAwake } from "./screenWakeLock";
@@ -47,6 +50,35 @@ let inFlight = false;
 let autoResumeCount = 0;
 let checked = false;
 let releaseWakeLock: (() => void) | null = null;
+/** 지금 받는(또는 자동 이어받기를 기다리는) 모델. 이어받기가 고른 모델이 아니라 이 모델을 잇게. */
+let downloadingModel: GemmaModelSpec | null = null;
+
+function markInstalled(id: GemmaModelId, installed: boolean): void {
+  const current = useGemmaDownloadStore.getState().installed.filter((m) => m !== id);
+  set({ installed: installed ? [...current, id] : current });
+}
+
+/** 고른 모델의 상태를 다시 읽는다(모델을 바꿨을 때·처음 확인할 때). */
+async function refreshSelected(): Promise<void> {
+  const model = selectedGemmaModel();
+  try {
+    const file = await getCachedModelFile(model);
+    // 기다리는 사이 다른 모델을 골랐거나 받기를 시작했으면 그쪽 상태를 덮지 않는다.
+    if (selectedGemmaModel().id !== model.id || inFlight) return;
+    markInstalled(model.id, Boolean(file));
+    if (file) {
+      set({ status: "installed", progress: null, partialBytes: 0, error: null });
+      selectGemmaIfOnlyOption();
+      return;
+    }
+    // 받다 만 조각이 있으면 "이어받기"로 안내해야 한다.
+    const partialBytes = await getPartialBytes(model);
+    if (selectedGemmaModel().id !== model.id || inFlight) return;
+    set({ status: "not-installed", progress: null, partialBytes, error: null });
+  } catch {
+    if (selectedGemmaModel().id === model.id && !inFlight) set({ status: "not-installed" });
+  }
+}
 
 /**
  * 내장 AI가 없는 브라우저에서 모델을 받았다면 엔진 선택을 Gemma로 옮겨준다.
@@ -87,19 +119,25 @@ export function ensureGemmaModelChecked(): void {
   }
 
   void (async () => {
-    try {
-      const file = await getCachedModelFile();
-      if (file) {
-        set({ status: "installed" });
-        selectGemmaIfOnlyOption();
-        return;
-      }
-      // 받다 만 조각이 있으면 "이어받기"로 안내해야 한다.
-      set({ status: "not-installed", partialBytes: await getPartialBytes() });
-    } catch {
-      set({ status: "not-installed" });
-    }
+    // 고르지 않은 모델도 받아뒀는지 알아야 목록에 ✅를 단다. 크기가 안 맞으면 여기서 지워진다.
+    const installed = await listInstalledGemmaModels().catch(() => []);
+    set({ installed });
+    await refreshSelected();
   })();
+}
+
+/**
+ * 직접 실행 엔진이 쓸 모델을 고른다. 받는 중에는 바꾸지 않는다 — 받는 모델과 화면의 모델이
+ * 어긋나면 진행률·취소가 엉뚱한 모델을 가리킨다. 엔진은 다음 메시지 때 새 모델로 갈아탄다
+ * (gemmaEngine.ts의 loadGemmaEngine).
+ */
+export function selectGemmaModel(id: GemmaModelId): void {
+  const { status, autoResuming } = useGemmaDownloadStore.getState();
+  if (inFlight || status === "downloading" || autoResuming) return;
+  if (selectedGemmaModel().id === id) return;
+  useAiEngineStore.getState().setGemmaModel(id);
+  set({ status: "checking", progress: null, partialBytes: 0, error: null });
+  void refreshSelected();
 }
 
 function run(auto: boolean): void {
@@ -110,6 +148,9 @@ function run(auto: boolean): void {
 
   const ctrl = new AbortController();
   controller = ctrl;
+  // 자동 이어받기는 처음 받기 시작한 모델을 잇는다.
+  const model = auto && downloadingModel ? downloadingModel : selectedGemmaModel();
+  downloadingModel = model;
   if (!auto) autoResumeCount = 0;
   set({ status: "downloading", progress: null, error: null, autoResuming: false });
 
@@ -118,7 +159,7 @@ function run(auto: boolean): void {
     let resumeAfterwards = false;
 
     // 이번 시도가 실제로 진척을 냈는지 판단할 기준점.
-    const startedFrom = await getPartialBytes();
+    const startedFrom = await getPartialBytes(model);
     set({ partialBytes: startedFrom });
 
     let lastPublishedAt = 0;
@@ -131,8 +172,10 @@ function run(auto: boolean): void {
     };
 
     try {
-      await downloadModel(publishProgress, ctrl.signal);
+      await downloadModel(model, publishProgress, ctrl.signal);
       if (ctrl.signal.aborted) return;
+      downloadingModel = null;
+      markInstalled(model.id, true);
       set({ status: "installed", progress: null, partialBytes: 0, error: null });
       selectGemmaIfOnlyOption();
     } catch (error: unknown) {
@@ -140,7 +183,7 @@ function run(auto: boolean): void {
       // 정리했고, 여기서 더 건드리면 그 사이 새로 시작한 다운로드의 진행률을 지워버린다.
       if (ctrl.signal.aborted) return;
 
-      const kept = await getPartialBytes();
+      const kept = await getPartialBytes(model);
       const failure = describeDownloadFailure(error, kept);
 
       // 화면이 꺼졌거나 다른 앱으로 갔다가 돌아온 경우다. 직전 시도가 실제로 진척을 냈을
@@ -148,6 +191,7 @@ function run(auto: boolean): void {
       const madeProgress = kept > startedFrom;
       resumeAfterwards = failure.resumable && madeProgress && autoResumeCount < MAX_AUTO_RESUMES;
       if (resumeAfterwards) autoResumeCount += 1;
+      else downloadingModel = null;
 
       set({
         status: "error",
@@ -209,31 +253,43 @@ export function cancelGemmaDownload(): void {
   controller?.abort();
   controller = null;
   inFlight = false;
+  const model = downloadingModel ?? selectedGemmaModel();
+  downloadingModel = null;
   document.removeEventListener("visibilitychange", onVisibilityChange);
   set({ status: "not-installed", progress: null, autoResuming: false });
-  void getPartialBytes().then((partialBytes) => set({ partialBytes }));
+  void getPartialBytes(model).then((partialBytes) => set({ partialBytes }));
 }
 
 /** 받다 만 조각을 버리고 처음부터 받게 한다. */
 export function discardGemmaPartial(): void {
+  const model = selectedGemmaModel();
   cancelGemmaDownload();
   void (async () => {
-    await discardPartialDownload();
+    await discardPartialDownload(model);
     set({ status: "not-installed", progress: null, partialBytes: 0, error: null });
   })();
 }
 
-/** 받아둔 모델을 지운다. */
+/** 고른 모델의 받아둔 파일을 지운다. 다른 모델 파일은 그대로 둔다. */
 export function removeGemmaModel(): void {
+  const model = selectedGemmaModel();
   cancelGemmaDownload();
   void (async () => {
     // 파일만 지우면 이미 GPU에 올라가 있는 엔진은 그대로 남아서, 카드에는 "모델 없음"이라고
     // 뜨는데 회화는 계속 되는 엇갈린 상태가 된다. 엔진을 먼저 내리고 선택도 되돌린다.
+    // 다른 모델을 받아뒀으면 그쪽으로 옮긴다 — 엔진 선택까지 내장 AI로 되돌릴 이유가 없다.
     await unloadGemmaEngine();
+    await deleteCachedModel(model);
+    markInstalled(model.id, false);
+    const fallback = useGemmaDownloadStore.getState().installed[0];
+    if (fallback) {
+      useAiEngineStore.getState().setGemmaModel(fallback);
+      await refreshSelected();
+      return;
+    }
     if (useAiEngineStore.getState().engine === "gemma4") {
       useAiEngineStore.getState().setEngine("prompt-api");
     }
-    await deleteCachedModel();
     set({ status: "not-installed", progress: null, partialBytes: 0, error: null });
   })();
 }

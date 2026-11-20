@@ -1,5 +1,5 @@
 import { useGemmaModel } from "../hooks/useGemmaModel";
-import { GEMMA_MODEL, formatBytes, formatEta } from "../lib/gemmaModel";
+import { GEMMA_MODELS, formatBytes, formatEta } from "../lib/gemmaModel";
 import { MOBILE_DOWNLOAD_WARNING, detectAiCapabilitySnapshot } from "../lib/aiCapability";
 import { useAiCapability } from "../hooks/useAiCapability";
 import { useAiEngineStore } from "../stores/aiEngineStore";
@@ -35,8 +35,20 @@ function ChromeCanaryFallback({ lead }: { lead: string }) {
  * 내장 AI가 되는 사용자에게 Gemma를 권하는 자리는 **첫 접속 모달이 아니라 이 카드**다.
  */
 function GemmaModelCard() {
-  const { status, progress, error, partialBytes, autoResuming, download, cancel, remove, discardPartial } =
-    useGemmaModel();
+  const {
+    status,
+    installed,
+    model,
+    select,
+    progress,
+    error,
+    partialBytes,
+    autoResuming,
+    download,
+    cancel,
+    remove,
+    discardPartial,
+  } = useGemmaModel();
   const engine = useAiEngineStore((s) => s.engine);
   const setEngine = useAiEngineStore((s) => s.setEngine);
   // 모바일 경고는 동기 정보로 충분하지만, "Gemma가 유일한 길인가"는 availability()를
@@ -67,7 +79,7 @@ function GemmaModelCard() {
 
   const usingGemma = engine === "gemma4";
   /** 받다 만 조각이 있으면 "처음부터"가 아니라 "이어받기"다. */
-  const canResume = partialBytes > 0 && partialBytes < GEMMA_MODEL.bytes;
+  const canResume = partialBytes > 0 && partialBytes < model.bytes;
   /**
    * 자동 이어받기 중에는 status가 잠깐 "error"다. 그때 에러 카드를 그리면 다시 받기 시작하는
    * 순간 빨간 문구가 한 번 번쩍인다 — 받는 중으로 취급한다.
@@ -76,7 +88,7 @@ function GemmaModelCard() {
   // 이어받는 첫 순간에는 progress가 아직 없다. 받아둔 만큼을 기준으로 그려야 진행률 바가
   // 0으로 떨어졌다 되돌아오지 않는다.
   const receivedBytes = progress?.receivedBytes ?? (canResume ? partialBytes : 0);
-  const totalBytes = progress?.totalBytes ?? GEMMA_MODEL.bytes;
+  const totalBytes = progress?.totalBytes ?? model.bytes;
 
   return (
     <div
@@ -99,13 +111,13 @@ function GemmaModelCard() {
           <p className="mt-1 text-sm text-gray-500">
             {isOnlyPath ? (
               <>
-                이 브라우저에는 내장 AI가 없지만, {GEMMA_MODEL.label} 모델을 한 번 내려받으면 회화
+                이 브라우저에는 내장 AI가 없지만, Gemma 4 모델을 한 번 내려받으면 회화
                 연습·작문 첨삭·선생님에게 질문을 그대로 쓸 수 있어요. 받아두면 저장되어 다음부터는
                 오프라인으로 동작합니다.
               </>
             ) : (
               <>
-                {GEMMA_MODEL.label} 모델을 직접 내려받아 WebGPU로 돌립니다. 내장 AI보다 큰
+                Gemma 4 모델을 직접 내려받아 WebGPU로 돌립니다. 내장 AI보다 큰
                 모델이라 회화 응답·작문 첨삭·선생님 답변이 더 자연스럽고 정확해져요. 지금처럼 내장
                 AI로 계속 쓰셔도 됩니다.
               </>
@@ -114,6 +126,40 @@ function GemmaModelCard() {
         </div>
         {status === "installed" && <span className="text-2xl">✅</span>}
       </div>
+
+      {/* 모델 고르기. 받는 중에는 잠근다 — 받는 모델과 화면의 모델이 어긋나지 않게. */}
+      <div role="radiogroup" aria-label="실행할 모델" className="mt-3 grid gap-2 sm:grid-cols-2">
+        {GEMMA_MODELS.map((option) => {
+          const selected = option.id === model.id;
+          const isInstalled = installed.includes(option.id);
+          return (
+            <button
+              key={option.id}
+              role="radio"
+              aria-checked={selected}
+              disabled={busy && !selected}
+              onClick={() => select(option.id)}
+              className={`rounded-2xl border-2 px-3 py-2 text-left transition-colors disabled:opacity-50 ${
+                selected ? "border-info bg-info/5" : "border-gray-100 bg-white"
+              }`}
+            >
+              <span className="flex items-center justify-between gap-2">
+                <span className={selected ? "text-info" : "text-gray-700"}>{option.label}</span>
+                <span className="shrink-0 text-xs text-gray-400">
+                  {isInstalled ? "✅ 받음" : formatBytes(option.bytes)}
+                </span>
+              </span>
+              <span className="mt-0.5 block text-xs text-gray-500">{option.tagline}</span>
+            </button>
+          );
+        })}
+      </div>
+      {model.desktopOnly && snapshot.isMobile && (
+        <p className="mt-2 rounded-2xl bg-warning/10 p-2 text-xs text-gray-600">
+          ⚠️ {model.label}는 GPU 메모리가 {model.gpuMemory} 필요해서 휴대폰에서는 느리거나 실행되지 않을 수
+          있어요. 휴대폰이면 {GEMMA_MODELS[0].label}를 권합니다.
+        </p>
+      )}
 
       {status === "checking" && <p className="mt-3 text-sm text-gray-400">설치 여부 확인 중...</p>}
 
@@ -125,8 +171,8 @@ function GemmaModelCard() {
             style={{ ["--btn-shadow" as string]: "rgb(0 0 0 / 0.2)" }}
           >
             {canResume
-              ? `이어받기 (${formatBytes(partialBytes)} / ${formatBytes(GEMMA_MODEL.bytes)}부터)`
-              : `모델 내려받기 (${formatBytes(GEMMA_MODEL.bytes)})`}
+              ? `이어받기 (${formatBytes(partialBytes)} / ${formatBytes(model.bytes)}부터)`
+              : `모델 내려받기 (${formatBytes(model.bytes)})`}
           </button>
           {canResume ? (
             <div className="mt-2 flex items-center justify-between gap-2">
@@ -175,7 +221,7 @@ function GemmaModelCard() {
           <ProgressBar
             className="mt-2"
             percent={(receivedBytes / totalBytes) * 100}
-            label="Gemma 4 모델 내려받는 중"
+            label={`${model.label} 모델 내려받는 중`}
           />
           <div className="mt-2 flex items-center justify-between gap-2">
             <span className="text-xs text-gray-400">
@@ -218,13 +264,15 @@ function GemmaModelCard() {
                   usingGemma ? "bg-info/10 text-info" : "bg-gray-50 text-gray-500"
                 }`}
               >
-                {GEMMA_MODEL.label}
+                {model.label}
               </button>
             </div>
           )}
           <div className={`flex items-center justify-between gap-2 ${isOnlyPath ? "" : "mt-2"}`}>
             <span className="text-xs text-gray-400">
-              {usingGemma ? "회화·작문·선생님이 Gemma 4로 동작합니다." : "회화·작문·선생님이 Chrome 내장 AI로 동작합니다."}
+              {usingGemma
+                ? `회화·작문·선생님이 ${model.label}로 동작합니다.`
+                : "회화·작문·선생님이 Chrome 내장 AI로 동작합니다."}
             </span>
             <button onClick={remove} className="text-xs text-gray-400 underline">
               모델 삭제

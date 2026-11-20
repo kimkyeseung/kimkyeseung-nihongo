@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import ChromeLink from "./ChromeLink";
-import { GEMMA_MODEL, formatBytes } from "../lib/gemmaModel";
+import { DEFAULT_GEMMA_MODEL, formatBytes } from "../lib/gemmaModel";
 import {
   MOBILE_DOWNLOAD_WARNING,
   builtinUnavailableReason,
@@ -28,7 +28,7 @@ function PromptApiUnsupportedNotice({ feature }: { feature: string }) {
         <p className="font-bold text-info">이 브라우저에서는 내장 AI를 쓸 수 없어요.</p>
         <p className="mt-2">{builtinUnavailableReason(capability)}</p>
         <p className="mt-2">
-          대신 {GEMMA_MODEL.label} 모델({formatBytes(GEMMA_MODEL.bytes)})을 한 번 내려받으면{" "}
+          대신 {DEFAULT_GEMMA_MODEL.label} 모델({formatBytes(DEFAULT_GEMMA_MODEL.bytes)})을 한 번 내려받으면{" "}
           {feature} 기능을 이 브라우저에서 그대로 쓸 수 있어요. 받아두면 저장되어 다음부터는
           오프라인으로 동작합니다.
         </p>

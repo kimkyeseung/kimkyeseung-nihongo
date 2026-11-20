@@ -7,6 +7,7 @@ import {
   type GemmaSession,
 } from "../lib/gemmaEngine";
 import { getCachedModelFile, isOpfsSupported, isWebGpuSupported } from "../lib/gemmaModel";
+import { useSelectedGemmaModel } from "../stores/aiEngineStore";
 
 export type GemmaSessionStatus =
   /** 받아둔 모델이 있는지 확인 중 */
@@ -28,12 +29,21 @@ export function useGemmaSession(
   enabled: boolean,
   getHistory?: () => ChatTurn[]
 ) {
-  const [status, setStatus] = useState<GemmaSessionStatus>(() =>
-    isWebGpuSupported() && isOpfsSupported() ? "checking" : "unsupported"
-  );
+  const supported = isWebGpuSupported() && isOpfsSupported();
+  /** 어느 모델을 확인한 결과인지 같이 든다 — 모델을 바꾸면 그 모델을 확인하기 전까지 "checking"이다. */
+  const [checked, setChecked] = useState<{ id: string; found: boolean } | null>(null);
   /** 엔진을 GPU에 올리는 동안 페이지에 보여줄 문구 (다운로드와 달리 퍼센트가 없다) */
   const [busyLabel, setBusyLabel] = useState<string | null>(null);
   const sessionRef = useRef<GemmaSession | null>(null);
+  /** 고른 모델(E2B/E4B). 바뀌면 받아뒀는지 다시 보고, 세션도 새로 만든다. */
+  const model = useSelectedGemmaModel();
+  const status: GemmaSessionStatus = !supported
+    ? "unsupported"
+    : checked?.id !== model.id
+      ? "checking"
+      : checked.found
+        ? "available"
+        : "model-missing";
   const getHistoryRef = useRef(getHistory);
   useEffect(() => {
     getHistoryRef.current = getHistory;
@@ -43,17 +53,17 @@ export function useGemmaSession(
     if (!enabled) return;
     if (!isWebGpuSupported() || !isOpfsSupported()) return;
     let alive = true;
-    getCachedModelFile()
+    getCachedModelFile(model)
       .then((file) => {
-        if (alive) setStatus(file ? "available" : "model-missing");
+        if (alive) setChecked({ id: model.id, found: Boolean(file) });
       })
       .catch(() => {
-        if (alive) setStatus("model-missing");
+        if (alive) setChecked({ id: model.id, found: false });
       });
     return () => {
       alive = false;
     };
-  }, [enabled]);
+  }, [enabled, model]);
 
   // systemPrompt(시나리오/레벨)가 바뀌면 이전 대화 세션은 더 이상 맞지 않으므로 정리한다.
   // 엔진 자체는 살려둔다 — 2GB를 GPU에 다시 올리는 건 너무 비싸다(gemmaEngine.ts의 싱글턴).
@@ -62,7 +72,7 @@ export function useGemmaSession(
       void sessionRef.current?.destroy().catch(() => {});
       sessionRef.current = null;
     };
-  }, [systemPrompt]);
+  }, [systemPrompt, model]);
 
   const ensureSession = useCallback(async (input: string): Promise<GemmaSession> => {
     if (sessionRef.current) {
@@ -85,7 +95,7 @@ export function useGemmaSession(
       ? fitHistory(getHistoryRef.current(), historyBudget(GEMMA_MAX_TOKENS, systemPrompt, input))
       : [];
     // 엔진이 아직 안 떠 있으면 여기서 모델이 GPU에 올라간다 — 수 초 걸린다.
-    setBusyLabel("Gemma 4 모델을 GPU에 올리는 중...");
+    setBusyLabel(`${model.label} 모델을 GPU에 올리는 중...`);
     try {
       const session = await createGemmaSession(systemPrompt, history);
       sessionRef.current = session;
@@ -98,7 +108,7 @@ export function useGemmaSession(
     } finally {
       setBusyLabel(null);
     }
-  }, [systemPrompt]);
+  }, [systemPrompt, model]);
 
   /**
    * **모바일에서 다른 앱을 보다가 돌아오면 실제로 겪은 문제**: 백그라운드 탭의 WebGPU

@@ -546,6 +546,17 @@ scripts/data/      src/data/*.json을 만드는 다운로드·가공 스크립�
 - `@litert-lm/core`(Google 공식, `google-ai-edge/LiteRT-LM`)를 쓴다. 모델은 Hugging Face의
   `litert-community/gemma-4-E2B-it-litert-lm` / `gemma-4-E2B-it-web.litertlm`,
   **정확히 2,008,432,640 바이트**. 공개 파일이라 토큰이 필요 없고 CORS도 열려 있다(확인함).
+- **모델은 고를 수 있다 — E2B(기본, 2.0GB)와 E4B(2.97GB, PC 권장)** (`gemmaModel.ts`의 `GEMMA_MODELS`, 선택은
+  `aiEngineStore.gemmaModel` — 백업에 안 담긴다). OPFS 함수(받기·조각·삭제)는 전부 **모델을 인자로** 받고, 대문 카드의
+  목록에서 고르면 status·받기·삭제가 그 모델 기준이 된다. 받는 중에는 다른 모델로 못 바꾼다(`selectGemmaModel`이
+  무시한다 — 진행률·취소가 엉뚱한 모델을 가리키지 않게). 엔진은 고른 모델이 바뀌면 `loadGemmaEngine`이 옛 엔진을 내리고
+  세대를 올려 세션을 다시 만들게 한다(둘을 GPU에 같이 올리지 않는다). 하나를 지우면 받아둔 다른 모델로 옮긴다.
+  - **목록에 아무 `.litertlm`이나 넣지 말 것.** `@litert-lm/core` README가 지원한다고 적은 웹 빌드는 E2B·E4B의
+    `-web.litertlm`뿐이다. litert-community의 Qwen·LFM2.5-JP·TinySwallow 등은 Android/데스크톱 빌드라 브라우저에서
+    돈다는 보장이 없다(2026-11 HF API로 확인). 12B `-web`(6GB)은 README 밖이라 뺐다. 더 다양한 모델을 원하면
+    다른 런타임(WebLLM 등)을 들이는 일이다. E2B의 `opfsName`은 기존 사용자의 파일 이름이라 바꾸지 말 것.
+  - **E4B는 실제 브라우저로 아직 확인하지 못했다**(다운로드·추론 모두). 특히 `GEMMA_MAX_TOKENS`(8192)와 함께 GPU에
+    올라가는지.
 - 구성: 모델 다운로드 + OPFS 캐시(`gemmaModel.ts`), 엔진 어댑터(`gemmaEngine.ts`), 대문 카드
   UI(`GemmaModelCard.tsx`), 엔진 선택 스토어(`aiEngineStore.ts`), 세션 훅(`useGemmaSession.ts`),
   그리고 두 엔진을 갈아끼우는 창구(`useAiModel.ts`).

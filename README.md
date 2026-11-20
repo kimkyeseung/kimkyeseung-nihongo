@@ -46,7 +46,7 @@ PWA라서 브라우저의 "앱 설치"(iOS Safari는 공유 → 홈 화면에 �
    [Chrome Canary](https://www.google.com/chrome/canary/)(또는 Prompt API를 지원하는 최신
    Chrome)에서 `chrome://flags`의 관련 플래그를 켜고 재시작한다. 크로미움 기반이어도
    Whale·Edge·Opera 등에는 구글이 모델을 배포하지 않아 동작하지 않는다.
-2. **Gemma 4 직접 실행** — 대문에서 모델(약 2GB)을 내려받아 WebGPU로 돌린다. WebGPU를
+2. **Gemma 4 직접 실행** — 대문에서 모델(E2B 약 2GB / E4B 약 3GB 중 선택)을 내려받아 WebGPU로 돌린다. WebGPU를
    지원하는 브라우저라면 Chrome이 아니어도 된다(Safari 26+, Firefox 141+ 등에서 확인).
    한 번 받으면 브라우저에 저장되어 이후 오프라인으로 동작한다.
 

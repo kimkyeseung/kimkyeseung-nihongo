@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
-import { GEMMA_MODEL, formatBytes } from "../lib/gemmaModel";
+import { formatBytes } from "../lib/gemmaModel";
 import { useAiCapability } from "../hooks/useAiCapability";
-import { useAiEngineStore } from "../stores/aiEngineStore";
+import { useAiEngineStore, useSelectedGemmaModel } from "../stores/aiEngineStore";
 
 /**
  * Gemma 4를 쓰기로 해놨는데 지금 당장은 못 쓰는 두 경우를 안내한다.
@@ -18,6 +18,7 @@ function GemmaEngineNotice({
   feature: string;
 }) {
   const setEngine = useAiEngineStore((s) => s.setEngine);
+  const model = useSelectedGemmaModel();
   const missing = reason === "model-missing";
   // 내장 AI가 없으면 "내장 AI로 전환"은 아무 데도 데려가지 못한다 — 그때는 Chrome을 권한다.
   // Whale처럼 API 객체만 있는 브라우저를 거르려면 availability()를 기다려야 한다.
@@ -27,18 +28,18 @@ function GemmaEngineNotice({
     <div className="m-4 rounded-2xl bg-info/10 p-5 text-sm text-gray-700">
       <p className="font-bold text-info">
         {missing
-          ? `${GEMMA_MODEL.label} 모델이 아직 없습니다.`
-          : `이 브라우저에서는 ${GEMMA_MODEL.label}를 실행할 수 없습니다.`}
+          ? `${model.label} 모델이 아직 없습니다.`
+          : `이 브라우저에서는 ${model.label}를 실행할 수 없습니다.`}
       </p>
       <p className="mt-2">
         {missing ? (
           <>
-            {feature} 기능을 {GEMMA_MODEL.label}로 쓰도록 설정해두셨지만, 모델 파일(
-            {formatBytes(GEMMA_MODEL.bytes)})을 아직 내려받지 않았습니다.
+            {feature} 기능을 {model.label}로 쓰도록 설정해두셨지만, 모델 파일(
+            {formatBytes(model.bytes)})을 아직 내려받지 않았습니다.
           </>
         ) : (
           <>
-            {GEMMA_MODEL.label}는 WebGPU가 필요합니다 (GPU 메모리 약 1.8GB). WebGPU를 지원하는
+            {model.label}는 WebGPU가 필요합니다 (GPU 메모리 {model.gpuMemory}). WebGPU를 지원하는
             데스크톱 브라우저(Chrome·Edge·Safari 26+·Firefox 141+)에서 다시 시도해 주세요.
             {promptApi && " 또는 이 브라우저의 내장 AI로 전환하면 지금 바로 쓸 수 있습니다."}
           </>

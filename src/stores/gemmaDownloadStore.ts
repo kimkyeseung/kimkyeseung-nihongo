@@ -1,5 +1,10 @@
 import { create } from "zustand";
-import { isOpfsSupported, isWebGpuSupported, type DownloadProgress } from "../lib/gemmaModel";
+import {
+  isOpfsSupported,
+  isWebGpuSupported,
+  type DownloadProgress,
+  type GemmaModelId,
+} from "../lib/gemmaModel";
 
 export type GemmaModelStatus =
   /** WebGPU/OPFS가 없어서 이 기능 자체를 쓸 수 없음 */
@@ -12,8 +17,14 @@ export type GemmaModelStatus =
   | "installed"
   | "error";
 
+/**
+ * `status`·`progress`·`partialBytes`는 **지금 고른 모델**(aiEngineStore의 gemmaModel) 기준이다.
+ * 받는 동안에는 다른 모델로 바꾸지 못하게 막으므로(카드가 잠근다) 받는 모델 = 고른 모델이다.
+ */
 export interface GemmaDownloadState {
   status: GemmaModelStatus;
+  /** 다 받아둔 모델들(고르는 목록의 ✅) */
+  installed: GemmaModelId[];
   progress: DownloadProgress | null;
   error: string | null;
   /** 받다 만 조각의 크기(바이트). 0이면 처음부터 받아야 한다. */
@@ -40,6 +51,7 @@ export interface GemmaDownloadState {
 export const useGemmaDownloadStore = create<GemmaDownloadState>(() => ({
   // 지원 여부는 동기적으로 알 수 있다 — "확인 중"을 한 번 보여줬다가 "미지원"으로 뒤집지 않는다.
   status: isWebGpuSupported() && isOpfsSupported() ? "checking" : "unsupported",
+  installed: [],
   progress: null,
   error: null,
   partialBytes: 0,

@@ -12,6 +12,7 @@ export const CHANGELOG: ChangelogDay[] = [
   {
     date: "2026-11-20",
     items: [
+      { kind: "new", text: "대문에서 직접 실행할 AI 모델을 고를 수 있어요 — 가벼운 Gemma 4 E2B와 더 정확한 E4B(약 3GB, PC 권장)." },
       { kind: "new", text: "업데이트 내역 페이지가 생겼어요." },
       { kind: "new", text: "한자 상세에서 亻·氵·艹 같은 부수를 눌러 뜻·자리·이 부수가 들어간 한자를 볼 수 있어요." },
       { kind: "improve", text: "한자 상세 맨 아래에 이전·다음 한자 버튼을 두었어요." },
