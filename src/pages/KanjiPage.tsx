@@ -126,6 +126,8 @@ function KanjiPage() {
           position: `${selectedIndex + 1} / ${siblings.length}`,
           onPrev: selectedIndex > 0 ? () => moveKanji(-1) : undefined,
           onNext: selectedIndex < siblings.length - 1 ? () => moveKanji(1) : undefined,
+          prev: siblings[selectedIndex - 1],
+          next: siblings[selectedIndex + 1],
         }
       : undefined;
 

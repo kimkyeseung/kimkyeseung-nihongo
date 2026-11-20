@@ -27,6 +27,9 @@ export type KanjiSheetNav = {
   position: string;
   onPrev?: () => void;
   onNext?: () => void;
+  /** 하단 이전/다음 버튼에 보여줄 옆 글자 */
+  prev?: KanjiEntry;
+  next?: KanjiEntry;
 };
 
 /**
@@ -359,6 +362,40 @@ export function KanjiDetail({
         >
           {isLearned ? "✓ 학습 완료" : "학습 완료로 표시"}
         </button>
+
+        {/* 상세를 끝까지 읽은 자리에서 바로 옆 글자로 — 위의 ‹ ›는 스크롤해 올라가야 닿는다(사용자 요청).
+            넘기면 새 글자의 획순부터 보이도록 맨 위로 올린다. */}
+        {nav && (nav.prev || nav.next) && (
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            {[
+              { entry: nav.prev, go: goPrev, label: "이전 한자", arrow: "‹" },
+              { entry: nav.next, go: goNext, label: "다음 한자", arrow: "›" },
+            ].map(({ entry: side, go, label, arrow }) =>
+              side && go ? (
+                <button
+                  key={label}
+                  onClick={() => {
+                    go();
+                    rootRef.current?.closest(".overflow-y-auto")?.scrollTo({ top: 0 });
+                  }}
+                  aria-label={`${label} ${side.kanji} 보기`}
+                  className={`btn-press flex items-center gap-2 rounded-2xl border-2 border-gray-100 bg-white px-3 py-2 shadow-sm ${
+                    arrow === "›" ? "flex-row-reverse text-right" : "text-left"
+                  }`}
+                >
+                  <span className="text-xl text-gray-400">{arrow}</span>
+                  <span className="font-ja text-2xl">{side.kanji}</span>
+                  <span className="min-w-0 text-xs text-gray-500">
+                    <span className="block">{label}</span>
+                    {side.koreanReading[0] && <span className="block truncate">{side.koreanReading[0]}</span>}
+                  </span>
+                </button>
+              ) : (
+                <span key={label} aria-hidden />
+              )
+            )}
+          </div>
+        )}
       </motion.div>
     </div>
   );

@@ -1937,6 +1937,8 @@ index.html의 viewport에 `interactive-widget=resizes-content`도 넣었다(Andr
   **좌우 스와이프·‹ ›·←/→ 키로 같은 급수의 옆 글자로 넘긴다** — 넘김은 replace라 몇 글자를 넘겨도
   뒤로가기 한 번이면 목록이다. 이 넘김은 `KanjiDetailSheet`의 `nav` prop이 있을 때만이다(단어 칩·문장
   속 한자에서 연 시트엔 옆 글자가 없다).
+  - **상세 맨 아래(학습 완료 버튼 밑)에도 이전·다음 한자 버튼이 한 줄로 있다**(사용자 요청 — 끝까지 읽은 자리에서 위의 ‹ ›까지
+    올라가지 않게). 옆 글자와 한국 한자음을 보여주고, 누르면 같은 넘김(replace) + 시트를 맨 위로 올린다. `nav.prev`/`nav.next`.
   - 스와이프는 패널의 pointerdown/up 거리로 잰다(가로 60px 이상 + 세로의 두 배) + `touch-action: pan-y`.
     **따라 쓰기 칸(`data-no-swipe`)에서 시작한 제스처는 넘김이 아니다** — 가로획이 곧 가로 스와이프다.
   - 활용 단어로 갈 때는 시트를 닫지 않는다(`onLeave` 무시). 닫기의 `navigate(-1)`과 단어 상세 push가
