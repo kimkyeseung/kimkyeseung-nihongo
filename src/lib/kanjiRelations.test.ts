@@ -51,6 +51,13 @@ describe("부품 관계", () => {
     expect(rel("士").usedIn).toContain("仕");
   });
 
+  it("한 단계만 본다 — 読에는 言·売만 있고, 売 안의 士·言 안의 口는 없다", () => {
+    expect(rel("読").parts).toEqual(["言", "売"]);
+    expect(rel("士").usedIn).not.toContain("読");
+    expect(rel("士").usedIn).toContain("売");
+    expect(rel("口").usedIn).not.toContain("読");
+  });
+
   it("들어간 한자는 쉬운 급수부터 — 口의 첫 칸은 N5다", () => {
     const first = rel("口").usedIn[0];
     const entry = (kanjiData as { kanji: string; jlptLevel: string }[]).find((k) => k.kanji === first);

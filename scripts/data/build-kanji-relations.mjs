@@ -84,6 +84,7 @@ function parseStructure(char, block) {
   const strokes = []; // 획마다 그 획을 품은 부품 이름(뿌리 제외)
   const elementStrokes = new Map(); // 부품 → 획 수(여러 번 나오면 가장 큰 것)
   const positions = new Map(); // 부품 → 놓인 자리들(left·right·kamae…, 표시가 없으면 "none")
+  const directParts = new Set(); // 뿌리 바로 밑의 부품(한 단계만 — 読의 言·売, 売 안의 士는 아니다)
   const tagRe = /<g\b([^>]*)>|<\/g>|<path\b/g;
   let t;
   while ((t = tagRe.exec(block))) {
@@ -98,6 +99,9 @@ function parseStructure(char, block) {
         el: el ? el[1] : null,
         pos: own,
         side: parentSide || (own !== null && SIDE_POSITIONS.has(own)),
+        // 뿌리 바로 밑의 부품인가 — 사이에 부품 이름이 붙은 묶음이 없어야 한다(이름 없는 묶음은 건너뛴다.
+        // 向의 丿·冂를 묶은 이름 없는 kamae 묶음 같은 것).
+        direct: !stack.slice(1).some((g) => g.el),
         count: 0,
       });
     } else if (t[0] === "</g>") {
@@ -109,6 +113,7 @@ function parseStructure(char, block) {
           elementStrokes.set(g.el, Math.max(elementStrokes.get(g.el) ?? 0, g.count));
           if (!positions.has(g.el)) positions.set(g.el, new Set());
           positions.get(g.el).add(g.pos ?? "none");
+          if (g.direct) directParts.add(g.el);
         }
       }
     } else {
@@ -120,7 +125,7 @@ function parseStructure(char, block) {
   const strokeEls = strokes.map((gs) =>
     gs.filter((g) => elementStrokes.has(g.el)).map((g) => ({ el: g.el, pos: g.pos, side: g.side }))
   );
-  return { strokeEls, elements: elementStrokes, positions };
+  return { strokeEls, elements: elementStrokes, positions, directParts };
 }
 
 /** a의 획 가운데 b와 같이 가진 부품(또는 b 자체)에 들어간 획 수. */
@@ -185,7 +190,9 @@ const usedIn = new Map();
 
 for (const c of chars) {
   const n = STRUCT[c].strokeEls.length;
-  const parts = [...STRUCT[c].elements.keys()].filter((e) => info.has(e) && STRUCT[e]);
+  // 부품 관계는 한 단계만 본다(사용자 요청). 끝까지 내려가면 口·日 같은 기본 한자가 거의 모든 글자에
+  // 들어간 한자로 잡혀 목록이 그것들로 찼다. 그래서 読에는 言·売만, 士는 売 쪽에서 본다.
+  const parts = [...STRUCT[c].directParts].filter((e) => info.has(e) && STRUCT[e]);
   parts.sort((a, b) => STRUCT[c].elements.get(b) - STRUCT[c].elements.get(a));
   for (const p of parts) {
     if (!usedIn.has(p)) usedIn.set(p, []);

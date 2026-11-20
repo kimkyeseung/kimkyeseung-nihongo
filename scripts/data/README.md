@@ -112,7 +112,8 @@ type KanjiRelations = Record<string, { s?: string; p?: string; u?: string }>;
 
 `build-kanji-relations.mjs`가 KanjiVG 원본 XML의 부품 구조(`kvg:element`·`kvg:position`)와
 `kanjivg.json`의 획 모양으로 계산한다(LLM 아님). 부품은 2획 이상이고 `kanji.json`에 있는 글자만
-센다(亻·冂처럼 혼자 쓰지 않는 부품은 빠진다). 비슷함의 기준값은 스크립트 머리 주석에 있고,
+센다(亻·冂처럼 혼자 쓰지 않는 부품은 빠진다). `p`·`u`는 **한 단계만** 본다 — 読에는 言·売만 있고 売 안의 士는
+없다(끝까지 내려가면 口·日 같은 기본 한자가 거의 모든 글자의 부품이 됐다). 비슷한 한자는 끝까지 내려간 부품으로 계산한다. 비슷함의 기준값은 스크립트 머리 주석에 있고,
 고정하는 쌍은 `src/lib/kanjiRelations.test.ts`에 있다.
 
 ### `kana-words.json` — 오십음도 글자별 대표 단어 (104자)
