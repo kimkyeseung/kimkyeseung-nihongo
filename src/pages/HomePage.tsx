@@ -5,6 +5,8 @@ import { AD_SLOTS } from "../lib/ads";
 import AssetLoadingBar from "../components/AssetLoadingBar";
 import GemmaModelCard from "../components/GemmaModelCard";
 import TodayPlanCard from "../components/TodayPlanCard";
+import NewBadge from "../components/NewBadge";
+import { useUnseenUpdate } from "../hooks/useUnseenUpdate";
 import { useAssetPreload } from "../hooks/useAssetPreload";
 import { useAiCapability } from "../hooks/useAiCapability";
 import { useLessonEntry, useTodayActions } from "../hooks/useCurriculumPlan";
@@ -120,6 +122,7 @@ function HomePage() {
   const streak = useGamificationStore((s) => s.streak);
   const xp = useGamificationStore((s) => s.xp);
   const returning = xp > 0;
+  const unseenUpdate = useUnseenUpdate();
   const hasStartLevel = useCurriculumStore((s) => s.startLevel) !== null;
   const stage = homeStage({ returning, hasStartLevel });
   const actions = useTodayActions();
@@ -290,6 +293,10 @@ function HomePage() {
           </p>
           <Link to="/about" className="mt-1 inline-block text-info hover:underline">
             데이터 출처 및 라이선스 자세히 보기
+          </Link>
+          <span className="mx-2 text-gray-300">·</span>
+          <Link to="/changelog" className="mt-1 inline-block text-info hover:underline">
+            업데이트 내역{unseenUpdate && <NewBadge className="ml-1 align-middle" />}
           </Link>
         </footer>
       </div>

@@ -252,7 +252,11 @@ src/components/    Layout(AnimatedOutlet로 페이지 전환, 상단바에 Gamif
 src/pages/         스펙의 7개 페이지 전부 완료(오십음도·한자·사전·단어상세·단어장·회화·작문)
                      + TeacherPage(선생님 — 자유 질문, 스펙 밖이지만 하단 네비에 포함)
                      + HomePage(대문 `/`) + AboutPage(정보/출처) + PrivacyPage(`/privacy` 개인정보 처리방침 —
-                       /about에서 링크) + MemoryPage(`/memory` 선생님의
+                       /about에서 링크) + ChangelogPage(`/changelog` 업데이트 내역 — 대문 푸터·/about 맨 아래 링크 + **lg 이상에서만** 헤더 📢(좁은 화면은
+                       아이콘 둘 한계). 안 본 새 기능이 있으면 빨간 「N」(`useUnseenUpdate` / `lib/changelog.ts` — XP 0이면 안 띄우고,
+                       `new` 항목이 든 날만 세며, 그날부터 7일(`NEW_BADGE_DAYS`)이 지나면 안 봤어도 끈다), 좁은 화면은 ⓘ에 빨간 점. 본 날짜는 `changelog-seen`(백업에 안 담는다).
+                       내용은 `src/data/changelog.ts`, **손으로 쓴 데이터** — 사용자 눈에 보이는 변화를 내보내면 맨 위에
+                       하루치를 더할 것) + MemoryPage(`/memory` 선생님의
                        기억 — 확인/수정/삭제) + CurriculumPage(`/curriculum` 학습 로드맵) +
                        PromptApiDiagnosticsPage(`/diagnostics` 자가진단) +
                        LevelTestPage(`/level` 레벨 진단 — "레벨 진단" 절)

@@ -4,6 +4,8 @@ import AdSlot from "../components/AdSlot";
 import { AD_SLOTS } from "../lib/ads";
 import BackupCard from "../components/BackupCard";
 import SegmentedTabs from "../components/SegmentedTabs";
+import NewBadge from "../components/NewBadge";
+import { useUnseenUpdate } from "../hooks/useUnseenUpdate";
 import { TOUR_FIRST_STOP_STEP } from "../lib/onboarding";
 import { useAppearance, useGuidedTour } from "../stores/pageStateStore";
 
@@ -51,6 +53,7 @@ function AboutPage() {
   const setTheme = useAppearance((s) => s.setTheme);
   const goToTourStep = useGuidedTour((s) => s.goTo);
   const { hash } = useLocation();
+  const unseenUpdate = useUnseenUpdate();
 
   // react-router는 #주소로 스크롤해 주지 않는다. 375px에서 백업 카드는 첫 화면 아래에 있다.
   useEffect(() => {
@@ -183,6 +186,10 @@ function AboutPage() {
       <AdSlot slot={AD_SLOTS.aboutBottom} className="mt-6" />
 
       <p className="mt-3 text-center text-xs">
+        <Link to="/changelog" className="text-info hover:underline">
+          업데이트 내역{unseenUpdate && <NewBadge className="ml-1 align-middle" />}
+        </Link>
+        <span className="mx-2 text-gray-300">·</span>
         <Link to="/privacy" className="text-info hover:underline">
           개인정보 처리방침
         </Link>

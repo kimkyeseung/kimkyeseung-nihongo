@@ -23,6 +23,7 @@ const CurriculumPage = lazy(() => import("./pages/CurriculumPage"));
 const LevelTestPage = lazy(() => import("./pages/LevelTestPage"));
 const AboutPage = lazy(() => import("./pages/AboutPage"));
 const PrivacyPage = lazy(() => import("./pages/PrivacyPage"));
+const ChangelogPage = lazy(() => import("./pages/ChangelogPage"));
 const PromptApiDiagnosticsPage = lazy(() => import("./pages/PromptApiDiagnosticsPage"));
 // 시험 화면(디버그 전용 — 페이지 안에서 막는다). 어디에서도 링크하지 않는다.
 const AsrLabPage = lazy(() => import("./pages/AsrLabPage"));
@@ -62,6 +63,8 @@ export const router = createBrowserRouter([
       { path: "about", element: <AboutPage /> },
       // 헤더 아이콘 자리는 이미 둘이라(ⓘ·🧠) /about 안에서 링크로 간다.
       { path: "privacy", element: <PrivacyPage /> },
+      // 업데이트 내역 — 헤더 아이콘이 아니라 대문 푸터와 /about에서 링크로 간다.
+      { path: "changelog", element: <ChangelogPage /> },
       { path: "diagnostics", element: <PromptApiDiagnosticsPage /> },
       { path: "lab/asr", element: <AsrLabPage /> },
     ],

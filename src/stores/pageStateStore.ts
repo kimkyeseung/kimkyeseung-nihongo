@@ -514,3 +514,21 @@ export const useLevelTestSession = create<{
     }
   )
 );
+
+/**
+ * 업데이트 내역(`/changelog`)을 마지막으로 연 시점의 최신 내역 날짜. 헤더·링크의 빨간 「N」을 끄는 데만 쓴다
+ * (`lib/changelog.ts`의 `hasUnseenUpdate`). **백업에는 담지 않는다** — 다른 기기에서 읽었다고 이 기기의
+ * 표시까지 끌 이유가 없다.
+ */
+export const useChangelogSeen = create<{
+  seenDate: string | null;
+  markSeen: (date: string) => void;
+}>()(
+  persist(
+    (set) => ({
+      seenDate: null,
+      markSeen: (date) => set({ seenDate: date }),
+    }),
+    { name: "changelog-seen" }
+  )
+);

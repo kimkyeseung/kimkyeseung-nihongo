@@ -12,6 +12,8 @@ import GemmaDownloadBar from "./GemmaDownloadBar";
 import GuidedTour from "./GuidedTour";
 import LoadingMascot from "./LoadingMascot";
 import TourOffer from "./TourOffer";
+import NewBadge from "./NewBadge";
+import { useUnseenUpdate } from "../hooks/useUnseenUpdate";
 
 const NAV_ITEMS = [
   { to: "/gojuon", label: "오십음도", icon: "あ" },
@@ -158,6 +160,7 @@ function useDictionaryTabMemory(location: ReturnType<typeof useLocation>) {
 
 function Layout() {
   useDictionaryTabMemory(useLocation());
+  const unseenUpdate = useUnseenUpdate();
 
   return (
     // 뿌리는 **보이는 영역에 고정**한다(`app-shell` — index.css). h-svh로 흐름 안에 두면 모바일 키보드가
@@ -202,12 +205,26 @@ function Layout() {
           >
             🧠
           </Link>
+          {/* 업데이트 내역은 **넓은 화면에서만** 헤더 아이콘이다 — 좁은 화면은 아이콘 둘이 한계(위 주석)라
+              /about 안의 링크로 가고, 안 본 새 기능이 있으면 ⓘ에 빨간 점을 단다. */}
+          <Link
+            to="/changelog"
+            aria-label="업데이트 내역"
+            title="업데이트 내역"
+            className="relative hidden h-8 w-8 items-center justify-center rounded-full bg-gray-50 lg:flex"
+          >
+            📢
+            {unseenUpdate && <NewBadge className="absolute -top-1 -right-1" />}
+          </Link>
           <Link
             to="/about"
-            aria-label="정보 및 출처"
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-50 text-gray-400"
+            aria-label={unseenUpdate ? "정보 및 출처 (새 업데이트 있음)" : "정보 및 출처"}
+            className="relative flex h-8 w-8 items-center justify-center rounded-full bg-gray-50 text-gray-400"
           >
             ⓘ
+            {unseenUpdate && (
+              <span aria-hidden className="absolute top-0 right-0 h-2.5 w-2.5 rounded-full bg-danger lg:hidden" />
+            )}
           </Link>
         </div>
       </header>
