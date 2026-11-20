@@ -13,7 +13,16 @@ import type { WordEntry } from "../types/dictionary";
 import { useScrollLock } from "../hooks/useScrollLock";
 
 /** 클릭 가능한 문장(ClickableSentence)에서 단어를 탭했을 때 뜻을 보여주는 공용 다이얼로그. */
-function WordMeaningDialog({ word, onClose }: { word: WordEntry | null; onClose: () => void }) {
+function WordMeaningDialog({
+  word,
+  onClose,
+  onLeave = onClose,
+}: {
+  word: WordEntry | null;
+  onClose: () => void;
+  /** "공부하기"로 단어 상세에 갈 때. 기본은 닫기 — 방문 기록에 실린 다이얼로그는 닫지 않고 둔다(뒤로가기로 돌아온다). */
+  onLeave?: () => void;
+}) {
   // 떠 있는 동안 뒤쪽 본문의 스크롤을 멈춘다(useScrollLock).
   useScrollLock(word !== null);
   const wordLink = useWordLink();
@@ -113,7 +122,7 @@ function WordMeaningDialog({ word, onClose }: { word: WordEntry | null; onClose:
 
             <Link
               {...wordLink(word.id)}
-              onClick={onClose}
+              onClick={onLeave}
               className="btn-press mt-5 block w-full rounded-2xl bg-primary py-3 text-center font-bold text-white"
               style={{ "--btn-shadow": "#3d9401" } as React.CSSProperties}
             >

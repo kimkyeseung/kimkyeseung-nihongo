@@ -267,6 +267,7 @@ src/hooks/         AI: useAiModel(페이지가 쓰는 유일한 창구) · useLa
                      useJapaneseInput(wanakana 입력 + 사전 자동완성),
                      useScriptInput(입력 문자 전환), useWordSuggestions(사전 자동완성 — 위 둘이 공유),
                      useWordLink(단어 상세로 가는 링크 — 단어를 누르는 화면은 전부 이걸 쓴다),
+                     useHistoryOverlay(주소에 안 싣는 시트를 방문 기록 한 칸으로 — 뒤로가기가 시트를 닫게),
                      useDebouncedValue, useAssetPreload,
                      useMediaQuery(넓은 화면에서 시트 대신 패널을 그릴지 — 오십음도)
 src/lib/           정적 데이터 조회 헬퍼(kanji.ts, kanjivg.ts, dictionary.ts, kanaWords.ts,
@@ -1946,8 +1947,15 @@ index.html의 viewport에 `interactive-widget=resizes-content`도 넣었다(Andr
   - **들어 있는 한자 / 들어간 한자는 한 단계만이다**(사용자 요청 — 끝까지 내려가면 口·日 같은 기본 한자가 거의 모든 글자에
     떠서 목록이 그것들로 찼다). 読에는 言·売만, 士는 売 쪽에서 본다. 뿌리 바로 밑 부품이 앱에 없는 글자면(語의 吾) 그
     아래로 내려가지 않고 그냥 빠진다. 비슷한 한자 계산은 여전히 끝까지 내려간 부품을 쓴다.
-  - 한자 페이지는 `?k=`를 **replace**로 바꾼다(옆 글자 넘기기와 같다). 넓은 화면은 다른 급수 글자면 격자 급수가 따라간다.
-  - 다른 자리(단어 칩·문장 속 한자)의 시트는 주소에 안 싣으므로 `KanjiDetailSheet`가 스스로 바꿔 보여준다(그동안 ‹ ›는 숨김).
+  - **건너가기는 기록을 쌓는다(push)** — 옆 글자 넘기기(replace)와 다르다. replace였을 땐 大 → 太로 건너간 뒤
+    뒤로가기가 大가 아니라 한자 목록으로 떨어졌다(실제로 보고받았다). 한자 페이지는 `state.kanjiSheet`에 **쌓은
+    칸 수**를 적고(목록에서 열면 1, 건너갈 때마다 +1), ×는 `navigate(-칸 수)`로 한 번에 목록으로 간다.
+  - 다른 자리(단어 칩·문장 속 한자·단어 뜻 다이얼로그)의 시트는 **`useHistoryOverlay`로 방문 기록에 싣는다**
+    (같은 주소에 `location.state` 한 칸). 예전엔 로컬 state라 사전 → 단어 상세 → 한자 칩 → 뒤로가기가 시트가 아니라
+    단어 상세째 닫혀 사전으로 떨어졌다(실제로 보고받았다). 열쇠는 훅마다 `useId`라 한 화면에 여럿 있어도 안 겹친다.
+    **이런 시트에서 단어 상세로 떠날 때(`onLeave`)는 닫지 않는다** — 닫기(뒤로)와 이동(push)이 겹치면 엉뚱한 데 떨어진다.
+  - 헤드리스로 기록 상태(`history.state`)를 확인했다. 미리보기 창이 가려져 있으면 rAF가 0이라 framer의 퇴장·페이지
+    전환 애니메이션이 끝나지 않는다 — 그때 남은 `[data-modal]`(opacity 0)은 코드 문제가 아니다.
   - 한계: 부품 구조로 못 잡는 획 하나 차이(日/目 — 목록에 없다)와, 부품을 공유하지만 덜 닮은 쌍(困/床)이 남아 있다.
 - 획순 애니메이션은 `KanjiStrokeOrder`가 `kanjivg.json`의 path를 Framer Motion `motion.path`의
   `pathLength` 애니메이션으로 순서대로 그린다. 다시보기는 `key`를 바꿔 강제 리마운트하는 방식.

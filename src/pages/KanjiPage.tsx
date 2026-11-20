@@ -29,9 +29,11 @@ function KanjiPage() {
     () => (selectedChar ? (getKanjiEntry(selectedChar) ?? null) : null),
     [selectedChar]
   );
-  // 우리가 쌓은 기록인지 표시해 둔다 — 주소를 직접 열었거나 새로고침한 경우엔 되돌릴 기록이 없어서
-  // navigate(-1)을 부르면 앱 밖으로 나간다.
-  const openedHere = (location.state as { kanjiSheet?: boolean } | null)?.kanjiSheet === true;
+  // 우리가 쌓은 기록이 몇 칸인지 표시해 둔다(`kanjiSheet`) — 목록에서 열면 1, 시트 안에서 비슷한 한자로
+  // 건너갈 때마다 +1. 뒤로가기는 한 칸씩(앞 글자로) 돌아가고, ×는 그 칸 수만큼 한 번에 되돌려 목록으로 간다.
+  // 0이면(주소를 직접 열었거나 새로고침) 되돌릴 기록이 없어서 navigate(-n)을 부르면 앱 밖으로 나간다.
+  const rawDepth = (location.state as { kanjiSheet?: unknown } | null)?.kanjiSheet;
+  const sheetDepth = typeof rawDepth === "number" ? rawDepth : rawDepth === true ? 1 : 0;
 
   // **넓은 화면(lg 이상)은 "격자 + 상세 패널" 2단이다**(오십음도와 같은 틀). 모바일 화면을 그대로
   // 늘리면 6열 격자의 칸 하나가 150px 넘게 커져 N5 80자도 화면 서너 개를 스크롤해야 했고, 상세는
@@ -42,11 +44,11 @@ function KanjiPage() {
   function openKanji(k: KanjiEntry) {
     // 패널은 열고 닫는 게 아니라 고르는 것이다 — 기록을 쌓으면 뒤로가기가 고른 글자들을 한 칸씩 되감는다.
     if (isWide) setSearchParams({ k: k.kanji }, { replace: true });
-    else setSearchParams({ k: k.kanji }, { state: { kanjiSheet: true } });
+    else setSearchParams({ k: k.kanji }, { state: { kanjiSheet: 1 } });
   }
 
   function closeKanji() {
-    if (openedHere) navigate(-1);
+    if (sheetDepth > 0) navigate(-sheetDepth);
     else setSearchParams({}, { replace: true });
   }
 
@@ -100,10 +102,12 @@ function KanjiPage() {
   const siblings = useMemo(() => (shownEntry ? getKanjiByLevel(shownEntry.jlptLevel) : []), [shownEntry]);
   const selectedIndex = shownEntry ? siblings.findIndex((k) => k.kanji === shownEntry.kanji) : -1;
 
-  // 비슷한 한자·부품 칩으로 건너가기. 옆 글자로 넘기기와 같이 replace다 — 몇 글자를 건너 봤든
-  // 뒤로가기 한 번이면 목록이다. 다른 급수의 글자면 넓은 화면은 위 effect가 격자 급수를 맞춘다.
+  // 비슷한 한자·부품 칩으로 건너가기. **옆 글자 넘기기(replace)와 달리 기록을 쌓는다** — 예전엔 replace라
+  // 同 → 向으로 건너간 뒤 뒤로가기를 누르면 同이 아니라 한자 목록으로 떨어졌다(실제로 보고받았다). 넘기기는
+  // "목록을 훑는 것"이지만 건너가기는 다른 글자를 찾아가는 것이다. 넓은 화면도 같다(뒤로가기가 앞 글자 패널로).
+  // 다른 급수의 글자면 넓은 화면은 위 effect가 격자 급수를 맞춘다.
   function jumpToKanji(k: KanjiEntry) {
-    setSearchParams({ k: k.kanji }, { replace: true, state: location.state });
+    setSearchParams({ k: k.kanji }, { state: isWide ? null : { kanjiSheet: sheetDepth + 1 } });
   }
 
   function moveKanji(delta: number) {

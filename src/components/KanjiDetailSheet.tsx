@@ -41,24 +41,18 @@ function KanjiDetailSheet({
   onLeave?: () => void;
   nav?: KanjiSheetNav;
   /**
-   * 비슷한 한자·부품 칩을 눌렀을 때. 한자 페이지는 주소(`?k=`)를 바꾼다. 없으면 시트가 스스로
-   * 그 글자로 바꿔 보여준다(단어 칩·문장 속 한자처럼 주소에 안 싣는 자리).
+   * 비슷한 한자·부품 칩을 눌렀을 때. **방문 기록에 한 칸 쌓을 것** — 뒤로가기가 앞 글자로 돌아와야 한다
+   * (예전엔 갈아끼우거나 시트 안에서만 바꿔서, 뒤로가기가 한자 목록·사전으로 떨어졌다. 실제로 보고받았다).
+   * 한자 페이지는 `?k=`를 push하고, 다른 자리는 `useHistoryOverlay`의 `open`을 다시 부른다.
    */
-  onSelectKanji?: (entry: KanjiEntry) => void;
+  onSelectKanji: (entry: KanjiEntry) => void;
 }) {
   // 떠 있는 동안 뒤쪽 본문의 스크롤을 멈춘다(useScrollLock).
   useScrollLock(entry !== null);
-  // 스스로 바꿔 보여줄 때의 글자. 어느 글자에서 건너왔는지 같이 들고 있어서, 부르는 쪽이 다른
-  // 글자를 열거나 닫으면 저절로 무효가 된다(effect로 지울 필요가 없다).
-  const [jumped, setJumped] = useState<{ from: string; to: KanjiEntry } | null>(null);
-  const jumpedHere = jumped !== null && entry !== null && jumped.from === entry.kanji;
-  const shown = jumpedHere ? jumped.to : entry;
-  const select =
-    onSelectKanji ?? ((next: KanjiEntry) => entry && setJumped({ from: entry.kanji, to: next }));
 
   return (
     <AnimatePresence>
-      {entry && shown && (
+      {entry && (
         <motion.div
           data-modal
           className="fixed inset-0 z-20 flex items-end justify-center bg-black/30 sm:items-center"
@@ -77,12 +71,11 @@ function KanjiDetailSheet({
             onClick={(e) => e.stopPropagation()}
           >
             <KanjiDetail
-              entry={shown}
-              // 건너온 글자는 목록의 몇 번째가 아니다.
-              nav={jumpedHere ? undefined : nav}
+              entry={entry}
+              nav={nav}
               onClose={onClose}
               onLeave={onLeave}
-              onSelectKanji={select}
+              onSelectKanji={onSelectKanji}
               swipeable
             />
           </motion.div>
