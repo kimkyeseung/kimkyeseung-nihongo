@@ -13,12 +13,9 @@ import { findWordsContainingKanji, displayMeaning } from "../lib/dictionary";
 import { getKanjiEntry, getKoreanReadingForWord } from "../lib/kanji";
 import { useWordLink } from "../hooks/useWordLink";
 import { useKanjiProgressStore } from "../stores/kanjiProgressStore";
-import { useGamificationStore } from "../stores/gamificationStore";
-import { useConfettiStore } from "../stores/confettiStore";
-import { recordStudyEvent } from "../stores/learnerMemoryStore";
-import { XP_REWARDS } from "../lib/xpRewards";
 import type { KanjiEntry } from "../types/kanji";
 import { useScrollLock } from "../hooks/useScrollLock";
+import { useKanjiLearnedToggle } from "../hooks/useKanjiLearnedToggle";
 
 /** 이 거리(px) 이상 가로로, 세로보다 두 배 넘게 움직여야 넘긴다 — 세로 스크롤을 넘김으로 읽지 않게. */
 const SWIPE_MIN_DX = 60;
@@ -210,23 +207,11 @@ export function KanjiDetail({
   }
 
   const wordLink = useWordLink();
-  const isLearned = useKanjiProgressStore((s) => s.learned.includes(entry.kanji));
-  const toggleLearned = useKanjiProgressStore((s) => s.toggleLearned);
+  // 학습 완료로 "표시할 때"만 XP 지급 + 축하 효과 (되돌릴 때는 아무 일도 없음) — 격자 팝업과 같은 훅.
+  const { isLearned, toggle: handleToggleLearned } = useKanjiLearnedToggle(entry.kanji, entry.jlptLevel);
   const learnedList = useKanjiProgressStore((s) => s.learned);
-  const recordProgress = useGamificationStore((s) => s.recordProgress);
-  const celebrate = useConfettiStore((s) => s.celebrate);
   const examples = findWordsContainingKanji(entry.kanji);
   const swipe = swipeable && nav;
-
-  function handleToggleLearned() {
-    if (!isLearned) {
-      // 학습 완료로 "표시할 때"만 XP 지급 + 축하 효과 (되돌릴 때는 아무 일도 없음)
-      recordProgress(XP_REWARDS.kanjiLearned);
-      recordStudyEvent({ type: "kanji-learned", subject: entry.kanji, level: entry.jlptLevel });
-      celebrate();
-    }
-    toggleLearned(entry.kanji);
-  }
 
   return (
     <div

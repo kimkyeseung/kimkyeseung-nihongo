@@ -9,6 +9,7 @@ import { localDateKey } from "../lib/localDate";
 import { THEME_STORAGE_KEY, type ThemePreference } from "../lib/theme";
 import { DEBUG_STORAGE_KEY } from "../lib/debugMode";
 import { isKanjiLabelId, type KanjiLabelId } from "../lib/kanjiLabels";
+import type { KanjiFilter, KanjiViewParams } from "../lib/kanjiViewParams";
 import type { LevelTestRun } from "../lib/levelTest/run";
 import { LEVEL_TEST_RUN_VERSION } from "../types/levelTest";
 import type { LevelTestProfile } from "../lib/levelTest/profile";
@@ -51,7 +52,7 @@ export const useGojuonView = create<GojuonView>()(
   )
 );
 
-export type KanjiFilter = "all" | "unlearned" | "learned";
+export type { KanjiFilter } from "../lib/kanjiViewParams";
 
 interface KanjiView {
   level: JlptLevel;
@@ -68,6 +69,8 @@ interface KanjiView {
   setFilter: (filter: KanjiFilter) => void;
   setLabelFilter: (id: KanjiLabelId | null) => void;
   setLabelAllLevels: (all: boolean) => void;
+  /** 주소(`?lv=…`)에서 읽은 넷을 한 번에 — 한자 페이지가 주소를 따라 저장값을 맞출 때 쓴다. */
+  setView: (view: KanjiViewParams) => void;
 }
 
 export const useKanjiView = create<KanjiView>()(
@@ -81,6 +84,7 @@ export const useKanjiView = create<KanjiView>()(
       setFilter: (filter) => set({ filter }),
       setLabelFilter: (labelFilter) => set({ labelFilter, labelAllLevels: true }),
       setLabelAllLevels: (labelAllLevels) => set({ labelAllLevels }),
+      setView: ({ level, filter, labelFilter, labelAllLevels }) => set({ level, filter, labelFilter, labelAllLevels }),
     }),
     {
       name: "kanji-view",

@@ -3,7 +3,15 @@ import { motion } from "framer-motion";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { getKanjiByLevel, getKanjiEntry } from "../lib/kanji";
 import { useKanjiProgressStore } from "../stores/kanjiProgressStore";
-import { useKanjiView, type KanjiFilter } from "../stores/pageStateStore";
+import { useShallow } from "zustand/react/shallow";
+import { useKanjiView } from "../stores/pageStateStore";
+import {
+  kanjiViewSearch,
+  parseKanjiViewParams,
+  sameKanjiView,
+  type KanjiFilter,
+  type KanjiViewParams,
+} from "../lib/kanjiViewParams";
 import KanjiDetailSheet, { KanjiDetail, type KanjiSheetNav } from "../components/KanjiDetailSheet";
 import { KanjiLabelFilterBar, LabelManagerSheet, LabelMarks, LabelQuickPicker } from "../components/KanjiLabels";
 import { useLongPress } from "../hooks/useLongPress";
@@ -21,15 +29,6 @@ import { JLPT_LEVELS, type JlptLevel } from "../types/jlpt";
 const ALL_LEVELS = "all-levels";
 
 function KanjiPage() {
-  // 보고 있던 급수는 페이지를 떠나도 유지된다(pageStateStore 주석 참고).
-  const level = useKanjiView((s) => s.level);
-  const setLevel = useKanjiView((s) => s.setLevel);
-  const filter = useKanjiView((s) => s.filter);
-  const setFilter = useKanjiView((s) => s.setFilter);
-  const labelFilter = useKanjiView((s) => s.labelFilter);
-  const labelAllLevels = useKanjiView((s) => s.labelAllLevels);
-  const setLabelFilter = useKanjiView((s) => s.setLabelFilter);
-  const setLabelAllLevels = useKanjiView((s) => s.setLabelAllLevels);
   const byKanji = useKanjiLabelStore((s) => s.byKanji);
   const labelNames = useKanjiLabelStore((s) => s.names);
   const [labelsOpen, setLabelsOpen] = useState(false);
@@ -37,8 +36,6 @@ function KanjiPage() {
   const [quickLabel, setQuickLabel] = useState<{ kanji: string; anchor: DOMRect } | null>(null);
   const closeQuickLabel = useCallback(() => setQuickLabel(null), []);
   const longPress = useLongPress<string>((kanji, el) => setQuickLabel({ kanji, anchor: el.getBoundingClientRect() }));
-  // 라벨 필터가 켜져 있고 "모든 급수"를 고른 상태 — 격자가 급수를 가로지른다.
-  const scopeAll = labelFilter !== null && labelAllLevels;
   // 열린 한자 상세는 주소(`?k=水`)에 싣는다. 예전엔 로컬 state라 **휴대폰의 뒤로가기가 시트가 아니라
   // 한자 페이지 자체를 닫았다.** 열 때 기록을 하나 쌓고(push) 닫을 때 그걸 되돌리므로, 뒤로가기는
   // 시트만 닫고 목록에 남는다. 스와이프로 옆 글자로 갈 때는 replace — 몇 글자를 넘겨 봤든 뒤로가기
@@ -57,6 +54,49 @@ function KanjiPage() {
   const rawDepth = (location.state as { kanjiSheet?: unknown } | null)?.kanjiSheet;
   const sheetDepth = typeof rawDepth === "number" ? rawDepth : rawDepth === true ? 1 : 0;
 
+  // **필터(급수·학습 상태·라벨·모든 급수)도 주소에 싣는다**(`?lv=N4&st=unlearned&lb=red&all=1`, 사용자 요청) —
+  // 바꿀 때마다 기록을 한 칸 쌓아서 뒤로가기가 이전 필터로 돌아간다. 주소가 기준이고 저장값(`kanji-view`)은
+  // "다음에 들어올 때의 기본값"으로만 따라간다. 주소에 필터가 없으면(하단 네비·`/kanji?k=水` 링크) 아래 effect가
+  // 저장값을 그 자리에 채워 넣는다(replace) — 안 채우면 그 칸으로 돌아왔을 때 이미 바뀐 저장값을 읽어 뒤로가기가
+  // 이전 필터로 안 돌아간다.
+  const storedView = useKanjiView(
+    useShallow((s) => ({
+      level: s.level,
+      filter: s.filter,
+      labelFilter: s.labelFilter,
+      labelAllLevels: s.labelAllLevels,
+    }))
+  );
+  const setStoredView = useKanjiView((s) => s.setView);
+  const urlView = useMemo(() => parseKanjiViewParams(searchParams), [searchParams]);
+  const view: KanjiViewParams = urlView ?? storedView;
+  const { level, filter, labelFilter } = view;
+  // 라벨 필터가 켜져 있고 "모든 급수"를 고른 상태 — 격자가 급수를 가로지른다.
+  const scopeAll = labelFilter !== null && view.labelAllLevels;
+
+  useEffect(() => {
+    if (urlView) return;
+    // 열린 한자·기록 표시(kanjiSheet)는 그대로 두고 필터만 채운다.
+    navigate(
+      { search: `?${kanjiViewSearch(useKanjiView.getState(), searchParams.get("k"))}` },
+      { replace: true, state: location.state }
+    );
+  }, [urlView, searchParams, navigate, location.state]);
+
+  useEffect(() => {
+    if (urlView && !sameKanjiView(urlView, useKanjiView.getState())) setStoredView(urlView);
+  }, [urlView, setStoredView]);
+
+  /** 필터를 바꾼다 — 기록을 한 칸 쌓는다. `k`는 넘긴 값만 남긴다(없으면 열린 한자를 닫는다). */
+  function changeView(patch: Partial<KanjiViewParams>, k: string | null = null) {
+    const next = { ...view, ...patch };
+    if (sameKanjiView(next, view) && k === selectedChar) return;
+    navigate({ search: `?${kanjiViewSearch(next, k)}` });
+  }
+
+  /** 지금 필터는 그대로 두고 열린 한자만 바꾼 주소. */
+  const withKanji = (k: string | null) => kanjiViewSearch(view, k);
+
   // **넓은 화면(lg 이상)은 "격자 + 상세 패널" 2단이다**(오십음도와 같은 틀). 모바일 화면을 그대로
   // 늘리면 6열 격자의 칸 하나가 150px 넘게 커져 N5 80자도 화면 서너 개를 스크롤해야 했고, 상세는
   // 모달이라 한 글자 보고 닫고 또 여는 일의 반복이었다. 패널은 모달이 아니라서 격자를 보면서 연달아
@@ -65,25 +105,19 @@ function KanjiPage() {
 
   function openKanji(k: KanjiEntry) {
     // 패널은 열고 닫는 게 아니라 고르는 것이다 — 기록을 쌓으면 뒤로가기가 고른 글자들을 한 칸씩 되감는다.
-    if (isWide) setSearchParams({ k: k.kanji }, { replace: true });
-    else setSearchParams({ k: k.kanji }, { state: { kanjiSheet: 1 } });
+    if (isWide) setSearchParams(withKanji(k.kanji), { replace: true });
+    else setSearchParams(withKanji(k.kanji), { state: { kanjiSheet: 1 } });
   }
 
   function closeKanji() {
     if (sheetDepth > 0) navigate(-sheetDepth);
-    else setSearchParams({}, { replace: true });
+    else setSearchParams(withKanji(null), { replace: true });
   }
 
   function handleLevel(key: JlptLevel | typeof ALL_LEVELS) {
-    if (key === ALL_LEVELS) {
-      setLabelAllLevels(true);
-      return;
-    }
-    const lv = key;
-    setLabelAllLevels(false);
-    setLevel(lv);
-    // 넓은 화면에서 급수를 바꾸면 패널도 그 급수의 글자로 옮긴다(아래 panelEntry).
-    if (isWide && selectedChar) setSearchParams({}, { replace: true });
+    // 넓은 화면의 패널은 "모든 급수"로 넓힐 때만 그대로 두고, 급수를 바꾸면 그 급수의 글자로 옮긴다(아래 panelEntry).
+    if (key === ALL_LEVELS) changeView({ labelAllLevels: true }, isWide ? selectedChar : null);
+    else changeView({ level: key, labelAllLevels: false });
   }
 
   // 다른 급수의 글자를 주소로 직접 연 경우(넓은 화면) — 격자를 그 급수로 맞춘다. 안 그러면 패널과
@@ -93,11 +127,17 @@ function KanjiPage() {
   useEffect(() => {
     if (!isWide || !selected || syncedChar.current === selected.kanji) return;
     syncedChar.current = selected.kanji;
-    const view = useKanjiView.getState();
+    // 주소가 기준이다 — 이 한 칸의 급수만 고친다(replace). 주소에 필터가 아직 없으면 채우는 effect가 먼저 돈다.
+    const params = new URLSearchParams(window.location.search);
+    const current = parseKanjiViewParams(params) ?? useKanjiView.getState();
     // "모든 급수"를 보는 중이면 격자가 이미 그 글자를 품고 있다.
-    if (view.labelFilter && view.labelAllLevels) return;
-    if (selected.jlptLevel !== view.level) setLevel(selected.jlptLevel);
-  }, [isWide, selected, setLevel]);
+    if (current.labelFilter && current.labelAllLevels) return;
+    if (selected.jlptLevel === current.level) return;
+    navigate(
+      { search: `?${kanjiViewSearch({ ...current, level: selected.jlptLevel }, params.get("k"))}` },
+      { replace: true, state: window.history.state?.usr ?? null }
+    );
+  }, [isWide, selected, navigate]);
 
   // 테스트를 열 때마다 문제를 새로 섞고 싶어서, "테스트" 버튼을 누를 때마다
   // quizSessionId를 올려 KanjiQuizSheet 내부 컴포넌트를 리마운트시키는 트리거로 쓴다.
@@ -172,11 +212,11 @@ function KanjiPage() {
   // 다른 급수의 글자면 넓은 화면은 위 effect가 격자 급수를 맞춘다.
   // 부수(亻·艹…)도 같은 `?k=`로 연다 — 앱 한자가 아니면 시트·패널이 부수 상세를 그린다.
   function jumpToKanji(char: string) {
-    setSearchParams({ k: char }, { state: isWide ? null : { kanjiSheet: sheetDepth + 1 } });
+    setSearchParams(withKanji(char), { state: isWide ? null : { kanjiSheet: sheetDepth + 1 } });
   }
 
   function moveTo(next: KanjiEntry) {
-    setSearchParams({ k: next.kanji }, { replace: true, state: location.state });
+    setSearchParams(withKanji(next.kanji), { replace: true, state: location.state });
   }
 
   function navFrom(
@@ -210,9 +250,8 @@ function KanjiPage() {
 
   const labelActions = {
     onFilterLabel: (id: KanjiLabelId) => {
-      setLabelFilter(id);
-      // 좁은 화면은 시트를 닫고 그 라벨의 목록을 보여준다. 넓은 화면은 패널이 그대로 남는다.
-      if (!isWide) closeKanji();
+      // 좁은 화면은 시트를 닫고 그 라벨의 목록을 보여준다(뒤로가기는 시트로 돌아온다). 넓은 화면은 패널이 그대로 남는다.
+      changeView({ labelFilter: id, labelAllLevels: true }, isWide ? selectedChar : null);
     },
     onManageLabels: () => setLabelsOpen(true),
   };
@@ -261,7 +300,7 @@ function KanjiPage() {
         { key: "learned", label: "학습 완료", hint: String(learnedCount) },
       ]}
       value={filter}
-      onChange={setFilter}
+      onChange={(f) => changeView({ filter: f }, isWide ? selectedChar : null)}
     />
   );
 
@@ -269,7 +308,7 @@ function KanjiPage() {
     <KanjiLabelFilterBar
       className="mt-3"
       value={labelFilter}
-      onChange={setLabelFilter}
+      onChange={(id) => changeView({ labelFilter: id, labelAllLevels: true }, isWide ? selectedChar : null)}
       onManage={() => setLabelsOpen(true)}
     />
   );
@@ -337,7 +376,7 @@ function KanjiPage() {
                   <p className="mt-1 text-xs">한자 상세에서 라벨을 붙일 수 있어요.</p>
                 ) : (
                   <button
-                    onClick={() => setLabelAllLevels(true)}
+                    onClick={() => handleLevel(ALL_LEVELS)}
                     className="mt-3 rounded-full border-2 border-gray-100 bg-white px-4 py-1.5 text-sm text-info"
                   >
                     모든 급수 보기
@@ -435,6 +474,7 @@ function KanjiPage() {
       <LabelManagerSheet open={labelsOpen} onClose={() => setLabelsOpen(false)} />
       <LabelQuickPicker
         kanji={quickLabel?.kanji ?? null}
+        level={quickLabel ? getKanjiEntry(quickLabel.kanji)?.jlptLevel : null}
         anchor={quickLabel?.anchor ?? null}
         onClose={closeQuickLabel}
       />

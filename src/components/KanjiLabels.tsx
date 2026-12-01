@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { useKanjiLabelStore } from "../stores/kanjiLabelStore";
 import { useScrollLock } from "../hooks/useScrollLock";
+import { useKanjiLearnedToggle } from "../hooks/useKanjiLearnedToggle";
+import type { JlptLevel } from "../types/jlpt";
 import {
   countByLabel,
   FAVORITE_LABEL,
@@ -79,9 +81,23 @@ export function KanjiLabelRow({
   const toggle = useKanjiLabelStore((s) => s.toggle);
   const [open, setOpen] = useState(false);
   const full = ids.length >= MAX_LABELS_PER_KANJI;
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  // 펼친 고르기는 바깥을 누르면 닫는다(사용자 요청). 바깥 누름은 그대로 흘려보낸다 — 옆 버튼·이전/다음을
+  // 누르면 고르기가 닫히면서 그 버튼도 눌린다. 안쪽(칩·「+ 라벨」·라벨 칸)은 자기 일을 한다.
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => {
+      document.removeEventListener("pointerdown", onDown, true);
+    };
+  }, [open]);
 
   return (
-    <div className="mt-3">
+    <div ref={rootRef} className="mt-3">
       <div className="flex flex-wrap items-center gap-1.5">
         {ids.map((id) => {
           const style = labelStyle(id);
@@ -233,15 +249,20 @@ const POPOVER_MARGIN = 8;
  */
 export function LabelQuickPicker({
   kanji,
+  level,
   anchor,
   onClose,
 }: {
   /** null이면 닫혀 있다 */
   kanji: string | null;
+  /** 그 한자의 급수 — 학습 완료 기록에 남긴다 */
+  level?: JlptLevel | null;
   /** 누른 칸의 화면 위치 */
   anchor: DOMRect | null;
   onClose: () => void;
 }) {
+  // 학습 완료도 여기서 바꾼다(사용자 요청) — 한자 상세의 버튼과 같은 훅이라 XP·기록·축하가 같다.
+  const learned = useKanjiLearnedToggle(kanji, level);
   const ids = useKanjiLabelStore((s) => (kanji ? s.byKanji[kanji] : undefined)) ?? EMPTY;
   const names = useKanjiLabelStore((s) => s.names);
   const toggle = useKanjiLabelStore((s) => s.toggle);
@@ -288,7 +309,7 @@ export function LabelQuickPicker({
       <div
         ref={measure}
         role="dialog"
-        aria-label={`${kanji} 라벨 붙이기`}
+        aria-label={`${kanji} 학습 완료·라벨`}
         className="fixed z-30 w-64 rounded-2xl border-2 border-gray-100 bg-white p-2 shadow-lg"
         style={pos ? { top: pos.top, left: pos.left } : { top: 0, left: 0, visibility: "hidden" }}
       >
@@ -300,6 +321,15 @@ export function LabelQuickPicker({
             {ids.length} / {MAX_LABELS_PER_KANJI}
           </span>
         </div>
+        <button
+          onClick={learned.toggle}
+          aria-pressed={learned.isLearned}
+          className={`mb-1.5 flex w-full items-center justify-center gap-1 rounded-xl border-2 py-1.5 text-sm font-bold ${
+            learned.isLearned ? "border-primary/40 bg-primary/10 text-primary" : "border-transparent bg-gray-50 text-gray-500"
+          }`}
+        >
+          {learned.isLearned ? "✓ 학습 완료" : "학습 완료로 표시"}
+        </button>
         <div className="grid grid-cols-2 gap-1">
           {KANJI_LABELS.map((style) => {
             const on = ids.includes(style.id);

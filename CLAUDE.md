@@ -127,6 +127,8 @@ WebGPU에서 돌리는 Gemma 4. Chrome 전용 앱이 아니다("AI 안내 흐름
 
   - 한자 라벨(`kanjiLabels`의 `toggleLabel`/`sanitizeLabelState`/`filteredNavWindow`) — 넘기기가 필터 밖으로 새거나
     라벨을 뗀 순간 엉뚱한 글자로 튀어도 화면은 그럴듯하다. 백업 파일의 라벨도 여기서 거른다.
+    한자 페이지 필터의 주소(`kanjiViewParams`)도 같은 성격이다 — 기본값을 잘못 읽으면 뒤로가기가 이전 필터가 아니라
+    저장값으로 돌아간다.
 
   - 처음 온 사람 판단(`onboarding`의 `shouldOfferTour`/`isNewTeacherLearner`) — 틀리면 몇 달 쓴 사람이
     업데이트 뒤에 튜토리얼에 막히거나, 진단까지 끝낸 사람이 "처음 오셨군요"를 듣는다.
@@ -1950,6 +1952,12 @@ index.html의 viewport에 `interactive-widget=resizes-content`도 넣었다(Andr
   - 다른 급수의 글자를 주소로 열면 격자를 그 급수로 맞추는데, **글자가 바뀔 때만** 맞춘다 — level까지
     지켜봤더니 급수 탭을 누른 순간 옛 글자의 급수로 도로 되돌렸다(실제로 그랬다).
   - 좁은 화면은 시트·push다. 학습 상태 필터(전체/미완료/학습 완료)는 좁은 화면에도 있다 — 라벨 줄 아래 한 줄을 통째로 쓴다(테스트 버튼과 한 줄이면 375px에서 숫자가 잘린다).
+- **필터도 주소에 싣는다**(`?lv=N4&st=unlearned&lb=red&all=1` — `kanjiViewParams.ts`, 사용자 요청). 급수·학습 상태·라벨·모든 급수를
+  바꿀 때마다 기록을 한 칸 쌓아(push) 뒤로가기가 이전 필터로 돌아간다. **주소가 기준이고** 저장값(`kanji-view`)은 다음에 들어올
+  때의 기본값으로 따라간다. 주소에 `lv`가 없으면(하단 네비·`/kanji?k=水` 링크) 저장값으로 채워 넣는다(replace) — 안 채우면 그
+  칸으로 돌아왔을 때 이미 바뀐 저장값을 읽어 뒤로가기가 안 먹는다. `?k=`를 바꾸는 곳은 전부 `withKanji`로 필터를 같이 실을 것
+  (`setSearchParams({ k })`로 쓰면 필터가 지워진다). 좁은 화면의 시트에서 라벨 칩을 누르면 시트를 닫는 대신 필터 목록을 push한다 —
+  뒤로가기가 시트로 돌아온다.
 - **열린 한자 상세는 주소(`/kanji?k=水`)에 싣는다 (실제로 보고받았다).** 예전엔 로컬 state라 휴대폰
   뒤로가기가 시트가 아니라 한자 페이지 자체를 벗어났다. 열 때 push(+ `state.kanjiSheet`), 닫을 때
   `navigate(-1)` — 그 표시가 없으면(주소를 직접 열었다) 되돌릴 기록이 없으니 replace로 쿼리만 지운다.
@@ -1991,7 +1999,8 @@ index.html의 viewport에 `interactive-widget=resizes-content`도 넣었다(Andr
     `navMemo` — `visibleKanji`를 memo로 묶어야 참조 비교가 돈다). 필터 밖의 글자(관계 칩·주소)는 예전처럼 급수 전체.
   - 저장은 `kanji-labels`(**백업에 담는다**, merge가 `sanitizeLabelState`로 다시 검사). 필터 선택은 `kanji-view`.
   - 라벨 색은 브랜드색 밖의 Tailwind 유채색(yellow·red…)이다 — 다크 모드 반전은 무채색만 하므로 그대로 보인다.
-  - **격자 칸을 길게 누르면(데스크톱은 오른쪽 클릭) 그 자리에서 라벨을 붙인다**(`useLongPress` + `LabelQuickPicker`). 450ms,
+  - **격자 칸을 길게 누르면(데스크톱은 오른쪽 클릭) 그 자리에서 라벨을 붙이고 학습 완료도 바꾼다**(`useLongPress` + `LabelQuickPicker`).
+    학습 완료는 한자 상세와 **같은 훅(`useKanjiLearnedToggle`)** 이다 — XP·학습 기록·축하를 두 자리가 따로 들면 한쪽만 고쳐 어긋난다. 450ms,
     8px 넘게 움직이면 스크롤로 보고 취소한다. 길게 누른 뒤 뗄 때 오는 click은 `onClickCapture`가 삼킨다(안 그러면 칸이 열린다).
     칸에 `select-none` + `-webkit-touch-callout: none`(iOS 미리보기·글자 선택). 팝업 뒤의 투명 막은 **click으로** 닫는다 —
     pointerdown으로 닫으면 뗄 때의 click이 밑의 칸에 닿아 상세가 열린다. 창 크기가 바뀌면 닫는다. 헤드리스에서 합성 포인터 이벤트로
