@@ -1991,7 +1991,11 @@ index.html의 viewport에 `interactive-widget=resizes-content`도 넣었다(Andr
     `navMemo` — `visibleKanji`를 memo로 묶어야 참조 비교가 돈다). 필터 밖의 글자(관계 칩·주소)는 예전처럼 급수 전체.
   - 저장은 `kanji-labels`(**백업에 담는다**, merge가 `sanitizeLabelState`로 다시 검사). 필터 선택은 `kanji-view`.
   - 라벨 색은 브랜드색 밖의 Tailwind 유채색(yellow·red…)이다 — 다크 모드 반전은 무채색만 하므로 그대로 보인다.
-  - 다음 후보: 격자 칸을 길게 눌러 라벨 붙이기(스크롤과 부딪혀 1차에서 뺐다).
+  - **격자 칸을 길게 누르면(데스크톱은 오른쪽 클릭) 그 자리에서 라벨을 붙인다**(`useLongPress` + `LabelQuickPicker`). 450ms,
+    8px 넘게 움직이면 스크롤로 보고 취소한다. 길게 누른 뒤 뗄 때 오는 click은 `onClickCapture`가 삼킨다(안 그러면 칸이 열린다).
+    칸에 `select-none` + `-webkit-touch-callout: none`(iOS 미리보기·글자 선택). 팝업 뒤의 투명 막은 **click으로** 닫는다 —
+    pointerdown으로 닫으면 뗄 때의 click이 밑의 칸에 닿아 상세가 열린다. 창 크기가 바뀌면 닫는다. 헤드리스에서 합성 포인터 이벤트로
+    확인했다 — **실기기 손가락(특히 iOS의 길게 누르기 미리보기)은 확인하지 못했다.**
 - **부수 상세**(`RadicalDetail` / `kanji-radicals.json`, 사용자 요청): 亻·氵·艹·⻌처럼 앱 한자 목록(kanji.json)에 없지만
   부수로 쓰이는 64개. 한자 상세의 "들어 있는 한자·부수" 칸에 "부수" 꼬리표 칩으로 뜨고, 누르면 큰 글자·원래 글자(亻 → 人)·
   자리(변·머리·받침…)·뜻·한국 한자음·강희 부수 번호·**이 부수가 들어간 한자 전부(급수별)**가 나온다. 人 같은 원래 글자의

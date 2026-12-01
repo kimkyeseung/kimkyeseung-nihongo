@@ -1,11 +1,12 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { getKanjiByLevel, getKanjiEntry } from "../lib/kanji";
 import { useKanjiProgressStore } from "../stores/kanjiProgressStore";
 import { useKanjiView, type KanjiFilter } from "../stores/pageStateStore";
 import KanjiDetailSheet, { KanjiDetail, type KanjiSheetNav } from "../components/KanjiDetailSheet";
-import { KanjiLabelFilterBar, LabelManagerSheet, LabelMarks } from "../components/KanjiLabels";
+import { KanjiLabelFilterBar, LabelManagerSheet, LabelMarks, LabelQuickPicker } from "../components/KanjiLabels";
+import { useLongPress } from "../hooks/useLongPress";
 import { useKanjiLabelStore } from "../stores/kanjiLabelStore";
 import { filterByLabel, filteredNavWindow, labelName, labelStyle, type KanjiLabelId } from "../lib/kanjiLabels";
 import KanjiQuizSheet from "../components/KanjiQuizSheet";
@@ -32,6 +33,10 @@ function KanjiPage() {
   const byKanji = useKanjiLabelStore((s) => s.byKanji);
   const labelNames = useKanjiLabelStore((s) => s.names);
   const [labelsOpen, setLabelsOpen] = useState(false);
+  // 격자 칸을 길게 누르면(데스크톱은 오른쪽 클릭) 그 자리에서 라벨을 붙인다 — 상세를 열지 않고 훑으며 정리하는 길.
+  const [quickLabel, setQuickLabel] = useState<{ kanji: string; anchor: DOMRect } | null>(null);
+  const closeQuickLabel = useCallback(() => setQuickLabel(null), []);
+  const longPress = useLongPress<string>((kanji, el) => setQuickLabel({ kanji, anchor: el.getBoundingClientRect() }));
   // 라벨 필터가 켜져 있고 "모든 급수"를 고른 상태 — 격자가 급수를 가로지른다.
   const scopeAll = labelFilter !== null && labelAllLevels;
   // 열린 한자 상세는 주소(`?k=水`)에 싣는다. 예전엔 로컬 state라 **휴대폰의 뒤로가기가 시트가 아니라
@@ -353,9 +358,12 @@ function KanjiPage() {
                     key={k.kanji}
                     whileTap={{ scale: 0.9 }}
                     onClick={() => openKanji(k)}
+                    {...longPress(k.kanji)}
                     aria-label={`${k.kanji} 자세히 보기`}
                     aria-pressed={isWide ? isActive : undefined}
-                    className={`relative flex aspect-square flex-col items-center justify-center rounded-2xl border-2 shadow-sm ${
+                    // 길게 누를 때 글자 선택·iOS 미리보기가 뜨지 않게(useLongPress 주석).
+                    style={{ WebkitTouchCallout: "none" }}
+                    className={`relative flex aspect-square select-none flex-col items-center justify-center rounded-2xl border-2 shadow-sm ${
                       isActive
                         ? "border-primary bg-primary/5"
                         : `bg-white lg:hover:border-primary/40 ${isLearned ? "border-primary/40" : "border-gray-100"}`
@@ -419,6 +427,11 @@ function KanjiPage() {
         labelActions={labelActions}
       />
       <LabelManagerSheet open={labelsOpen} onClose={() => setLabelsOpen(false)} />
+      <LabelQuickPicker
+        kanji={quickLabel?.kanji ?? null}
+        anchor={quickLabel?.anchor ?? null}
+        onClose={closeQuickLabel}
+      />
       <KanjiQuizSheet key={quizSessionId} pool={quizPool} onClose={() => setQuizPool(null)} />
     </div>
   );

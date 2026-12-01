@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { useKanjiLabelStore } from "../stores/kanjiLabelStore";
@@ -218,6 +218,112 @@ export function KanjiLabelFilterBar({
         ✎
       </button>
     </div>
+  );
+}
+
+/** 화면 가장자리와 팝업 사이 여백 */
+const POPOVER_MARGIN = 8;
+
+/**
+ * 격자 칸을 길게 눌렀을 때 뜨는 빠른 라벨 고르기. 칸 바로 아래(자리가 없으면 위)에 뜬다.
+ *
+ * 뒤에 투명한 막을 깔아 **바깥을 누르면 닫히기만** 한다 — 막이 없으면 닫으려고 누른 옆 칸이 상세로 열린다.
+ * 막이 화면을 덮으므로 스크롤도 막힌다(그래서 스크롤에 따라 팝업을 옮길 필요가 없다). 페이지 전환의 transform 때문에
+ * body로 포털한다(ActionMenu와 같은 이유).
+ */
+export function LabelQuickPicker({
+  kanji,
+  anchor,
+  onClose,
+}: {
+  /** null이면 닫혀 있다 */
+  kanji: string | null;
+  /** 누른 칸의 화면 위치 */
+  anchor: DOMRect | null;
+  onClose: () => void;
+}) {
+  const ids = useKanjiLabelStore((s) => (kanji ? s.byKanji[kanji] : undefined)) ?? EMPTY;
+  const names = useKanjiLabelStore((s) => s.names);
+  const toggle = useKanjiLabelStore((s) => s.toggle);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const full = ids.length >= MAX_LABELS_PER_KANJI;
+
+  // 실제 크기를 재야 화면 밖으로 나가는지 안다 — 재기 전에는 숨겨 둔다(ActionMenu와 같은 방식).
+  const measure = (el: HTMLDivElement | null) => {
+    if (!el || !anchor || pos) return;
+    const { width, height } = el.getBoundingClientRect();
+    const below = anchor.bottom + 6;
+    const top = below + height > window.innerHeight - POPOVER_MARGIN ? Math.max(POPOVER_MARGIN, anchor.top - height - 6) : below;
+    const left = Math.min(
+      Math.max(POPOVER_MARGIN, anchor.left + anchor.width / 2 - width / 2),
+      window.innerWidth - width - POPOVER_MARGIN
+    );
+    setPos({ top, left });
+  };
+
+  // 새 칸으로 열리면 다시 잰다.
+  const [lastKey, setLastKey] = useState<string | null>(null);
+  if (kanji !== lastKey) {
+    setLastKey(kanji);
+    setPos(null);
+  }
+
+  useEffect(() => {
+    if (!kanji) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("resize", onClose);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onClose);
+    };
+  }, [kanji, onClose]);
+
+  if (!kanji || !anchor) return null;
+
+  return createPortal(
+    <>
+      {/* pointerdown이 아니라 click으로 닫는다 — 누르는 순간 막이 사라지면 뗄 때의 click이 밑의 칸에 닿아 상세가 열린다. */}
+      <div className="fixed inset-0 z-30" onClick={onClose} aria-hidden />
+      <div
+        ref={measure}
+        role="dialog"
+        aria-label={`${kanji} 라벨 붙이기`}
+        className="fixed z-30 w-64 rounded-2xl border-2 border-gray-100 bg-white p-2 shadow-lg"
+        style={pos ? { top: pos.top, left: pos.left } : { top: 0, left: 0, visibility: "hidden" }}
+      >
+        <div className="flex items-center justify-between px-1 pb-1.5">
+          <span className="text-xs text-gray-400">
+            <span className="font-ja mr-1 text-base text-gray-700">{kanji}</span>라벨
+          </span>
+          <span className="text-[11px] text-gray-400">
+            {ids.length} / {MAX_LABELS_PER_KANJI}
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-1">
+          {KANJI_LABELS.map((style) => {
+            const on = ids.includes(style.id);
+            return (
+              <button
+                key={style.id}
+                onClick={() => toggle(kanji, style.id)}
+                disabled={!on && full}
+                aria-pressed={on}
+                className={`flex min-w-0 items-center gap-1.5 rounded-xl border-2 px-2 py-1.5 text-left text-xs disabled:opacity-40 ${
+                  on ? `${style.chip} text-gray-700` : "border-transparent bg-gray-50 text-gray-500"
+                }`}
+              >
+                <span className={`text-sm ${style.text}`}>{style.shape}</span>
+                <span className="min-w-0 flex-1 truncate">{labelName(style.id, names)}</span>
+                {on && <span className="text-primary">✓</span>}
+              </button>
+            );
+          })}
+        </div>
+        {full && <p className="px-1 pt-1.5 text-[11px] text-gray-400">라벨은 {MAX_LABELS_PER_KANJI}개까지 붙일 수 있어요</p>}
+      </div>
+    </>,
+    document.body
   );
 }
 
