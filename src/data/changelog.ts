@@ -16,6 +16,7 @@ export const CHANGELOG: ChangelogDay[] = [
       { kind: "new", text: "한자 목록을 라벨로 모아 볼 수 있어요. 이때 이전·다음 한자는 그 라벨 안에서 넘어가요." },
       { kind: "new", text: "한자 목록에서 칸을 길게 누르면(PC는 오른쪽 클릭) 상세를 열지 않고 바로 라벨을 붙일 수 있어요." },
       { kind: "improve", text: "한자 상세의 이전·다음 버튼에 학습 완료 표시가 붙어요." },
+      { kind: "improve", text: "휴대폰에서도 한자 목록을 전체·미완료·학습 완료로 걸러 볼 수 있어요." },
     ],
   },
   {

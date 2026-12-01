@@ -119,8 +119,7 @@ function KanjiPage() {
   );
   const learnedCount = scopeKanji.length - unlearnedKanji.length;
 
-  // 학습 상태 필터는 넓은 화면에서만 보인다 — 좁은 화면은 라벨 필터만 있다.
-  const activeFilter: KanjiFilter = isWide ? filter : "all";
+  const activeFilter: KanjiFilter = filter;
   // 넘기기의 기준 목록이기도 해서 memo로 묶는다(아래 navMemo가 참조로 비교한다).
   const visibleKanji = useMemo(
     () =>
@@ -250,6 +249,22 @@ function KanjiPage() {
     />
   );
 
+  // 학습 상태 필터(전체/미완료/학습 완료). 좁은 화면은 라벨 줄 아래 한 줄을 통째로 쓴다 — 테스트 버튼과
+  // 한 줄에 두면 375px에서 숫자 힌트가 잘린다.
+  const statusTabs = (className: string) => (
+    <SegmentedTabs<KanjiFilter>
+      fill
+      className={className}
+      options={[
+        { key: "all", label: "전체", hint: String(scopeKanji.length) },
+        { key: "unlearned", label: "미완료", hint: String(unlearnedKanji.length) },
+        { key: "learned", label: "학습 완료", hint: String(learnedCount) },
+      ]}
+      value={filter}
+      onChange={setFilter}
+    />
+  );
+
   const labelBar = (
     <KanjiLabelFilterBar
       className="mt-3"
@@ -273,6 +288,7 @@ function KanjiPage() {
           <h2 className="text-xl text-primary">漢 한자 공부</h2>
           {levelTabs}
           {labelBar}
+          {statusTabs("mt-3")}
           <div className="mt-3 flex items-center justify-between gap-2">
             <p className="text-sm text-gray-400">
               {learnedCount} / {scopeKanji.length}자 학습 완료
@@ -290,17 +306,7 @@ function KanjiPage() {
             <>
               {labelBar}
               <div className="mt-3 flex items-center gap-3">
-                <SegmentedTabs
-                  fill
-                  className="flex-1"
-                  options={[
-                    { key: "all", label: "전체", hint: String(scopeKanji.length) },
-                    { key: "unlearned", label: "미완료", hint: String(unlearnedKanji.length) },
-                    { key: "learned", label: "학습 완료", hint: String(learnedCount) },
-                  ]}
-                  value={filter}
-                  onChange={setFilter}
-                />
+                {statusTabs("flex-1")}
                 {quizButton("shrink-0 px-5 py-2 text-sm")}
               </div>
               <div className="mt-3 flex items-center gap-3">
