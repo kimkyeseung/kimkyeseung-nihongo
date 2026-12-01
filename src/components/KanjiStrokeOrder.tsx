@@ -33,9 +33,13 @@ function KanjiStrokeOrder({ kanji, size = 160 }: { kanji: string; size?: number 
             <motion.path
               key={i}
               d={d}
-              // 길이 0인 대시도 둥근 선 끝 때문에 양 끝에 점으로 그려진다. 차례가 올 때까지 숨겨 둔다.
-              initial={{ pathLength: 0, opacity: 0 }}
-              animate={{ pathLength: 1, opacity: 1 }}
+              // 길이 0인 대시도 둥근 선 끝 때문에 점으로 그려진다. 차례가 올 때까지 숨겨 둔다.
+              // **pathSpacing을 1보다 크게 둘 것 (모바일에서 실제로 보였다).** framer는 `pathLength="1"` +
+              // `stroke-dasharray="길이 간격"`으로 그리는데 간격 기본값이 1이라, 막 보이기 시작한 길이 0 대시가 0과
+              // **1(획의 끝)** 두 자리에 되풀이된다 — 둥근 선 끝 때문에 획이 그어지기 전에 양 끝이 반짝 찍혔다.
+              // 간격을 2로 두면 되풀이되는 대시가 획 밖으로 밀려나 시작점에서만 자란다.
+              initial={{ pathLength: 0, pathSpacing: 2, opacity: 0 }}
+              animate={{ pathLength: 1, pathSpacing: 2, opacity: 1 }}
               transition={{
                 pathLength: { delay: i * STROKE_DURATION, duration: STROKE_DURATION, ease: "easeInOut" },
                 opacity: { delay: i * STROKE_DURATION, duration: 0 },
