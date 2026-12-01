@@ -7,6 +7,8 @@ import SegmentedTabs from "./SegmentedTabs";
 import LoadingMascot from "./LoadingMascot";
 import KanjiRelations from "./KanjiRelations";
 import RadicalDetail from "./RadicalDetail";
+import { FavoriteButton, KanjiLabelRow } from "./KanjiLabels";
+import type { KanjiLabelId } from "../lib/kanjiLabels";
 import { findWordsContainingKanji, displayMeaning } from "../lib/dictionary";
 import { getKanjiEntry, getKoreanReadingForWord } from "../lib/kanji";
 import { useWordLink } from "../hooks/useWordLink";
@@ -30,6 +32,14 @@ export type KanjiSheetNav = {
   /** 하단 이전/다음 버튼에 보여줄 옆 글자 */
   prev?: KanjiEntry;
   next?: KanjiEntry;
+  /** 필터(라벨) 안에서 넘기는 중이면 그 표시(「★」) — 하단 버튼이 「이전 ★」로 바뀐다. */
+  scopeMark?: string;
+};
+
+/** 한자 페이지에서만 주는 라벨 연결(칩 → 필터, 이름 바꾸기). */
+export type KanjiLabelActions = {
+  onFilterLabel?: (id: KanjiLabelId) => void;
+  onManageLabels?: () => void;
 };
 
 /**
@@ -42,8 +52,10 @@ function KanjiDetailSheet({
   onLeave = onClose,
   nav,
   onSelectChar,
+  labelActions,
 }: {
   char: string | null;
+  labelActions?: KanjiLabelActions;
   onClose: () => void;
   /** 활용 단어를 눌러 단어 상세로 떠날 때. 기본은 닫기. */
   onLeave?: () => void;
@@ -89,6 +101,7 @@ function KanjiDetailSheet({
                 onClose={onClose}
                 onLeave={onLeave}
                 onSelectChar={onSelectChar}
+                labelActions={labelActions}
                 swipeable
               />
             ) : (
@@ -122,8 +135,10 @@ export function KanjiDetail({
   swipeable = false,
   strokeSize = 180,
   onSelectChar,
+  labelActions,
 }: {
   entry: KanjiEntry;
+  labelActions?: KanjiLabelActions;
   nav?: KanjiSheetNav;
   /** 비슷한 한자·부품·부수 칩을 눌렀을 때. 없으면 칩을 그리지 않는다. */
   onSelectChar?: (char: string) => void;
@@ -223,7 +238,10 @@ export function KanjiDetail({
       style={swipe ? { touchAction: "pan-y" } : undefined}
     >
       <div className="flex items-center justify-between">
-        <span className="rounded-full bg-primary/10 px-3 py-1 text-sm text-primary">{entry.jlptLevel}</span>
+        <div className="flex items-center gap-1">
+          <span className="rounded-full bg-primary/10 px-3 py-1 text-sm text-primary">{entry.jlptLevel}</span>
+          <FavoriteButton kanji={entry.kanji} />
+        </div>
         {nav && (
           <div className="flex items-center gap-1 text-sm text-gray-400">
             <button
@@ -263,6 +281,12 @@ export function KanjiDetail({
         animate={{ x: 0, opacity: 1 }}
         transition={{ duration: 0.18 }}
       >
+        <KanjiLabelRow
+          kanji={entry.kanji}
+          onFilterLabel={labelActions?.onFilterLabel}
+          onManageLabels={labelActions?.onManageLabels}
+        />
+
         <SegmentedTabs
           className="mt-3"
           fill
@@ -369,8 +393,8 @@ export function KanjiDetail({
         {nav && (nav.prev || nav.next) && (
           <div className="mt-3 grid grid-cols-2 gap-3">
             {[
-              { entry: nav.prev, go: goPrev, label: "이전 한자", arrow: "‹" },
-              { entry: nav.next, go: goNext, label: "다음 한자", arrow: "›" },
+              { entry: nav.prev, go: goPrev, label: nav.scopeMark ? `이전 ${nav.scopeMark}` : "이전 한자", arrow: "‹" },
+              { entry: nav.next, go: goNext, label: nav.scopeMark ? `다음 ${nav.scopeMark}` : "다음 한자", arrow: "›" },
             ].map(({ entry: side, go, label, arrow }) => {
               if (!side || !go) return <span key={label} aria-hidden />;
               const sideLearned = learnedList.includes(side.kanji);

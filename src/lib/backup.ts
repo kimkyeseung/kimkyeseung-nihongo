@@ -35,6 +35,8 @@ export const BACKUP_LOCAL_KEYS = [
   "wordbook",
   "sentencebook",
   "kanji-progress",
+  // 한자 라벨(즐겨찾기 등). 학습자가 직접 정리한 것이다. 되돌릴 때 kanjiLabelStore의 merge가 모양을 다시 검사한다.
+  "kanji-labels",
   "gamification",
   "curriculum",
   "user-profile",

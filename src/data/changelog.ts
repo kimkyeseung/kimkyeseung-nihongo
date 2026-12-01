@@ -10,6 +10,14 @@ export type ChangelogDay = { date: string; items: ChangeItem[] };
 
 export const CHANGELOG: ChangelogDay[] = [
   {
+    date: "2026-12-01",
+    items: [
+      { kind: "new", text: "한자에 색·도형 라벨을 붙일 수 있어요 — ☆ 한 번이면 즐겨찾기, 8가지 라벨에 이름도 정할 수 있어요." },
+      { kind: "new", text: "한자 목록을 라벨로 모아 볼 수 있어요. 이때 이전·다음 한자는 그 라벨 안에서 넘어가요." },
+      { kind: "improve", text: "한자 상세의 이전·다음 버튼에 학습 완료 표시가 붙어요." },
+    ],
+  },
+  {
     date: "2026-11-20",
     items: [
       { kind: "new", text: "대문에서 직접 실행할 AI 모델을 고를 수 있어요 — 가벼운 Gemma 4 E2B와 더 정확한 E4B(약 3GB, PC 권장)." },

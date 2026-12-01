@@ -8,6 +8,7 @@ import type { PracticeProblem } from "../lib/teacherPractice";
 import { localDateKey } from "../lib/localDate";
 import { THEME_STORAGE_KEY, type ThemePreference } from "../lib/theme";
 import { DEBUG_STORAGE_KEY } from "../lib/debugMode";
+import { isKanjiLabelId, type KanjiLabelId } from "../lib/kanjiLabels";
 import type { LevelTestRun } from "../lib/levelTest/run";
 import { LEVEL_TEST_RUN_VERSION } from "../types/levelTest";
 import type { LevelTestProfile } from "../lib/levelTest/profile";
@@ -56,8 +57,17 @@ interface KanjiView {
   level: JlptLevel;
   /** 넓은 화면의 격자 필터. 옛 저장값에는 없지만 persist의 얕은 병합이 초기값을 남긴다. */
   filter: KanjiFilter;
+  /** 라벨 필터(하나만). null이면 끔. 좁은 화면에서도 보인다. */
+  labelFilter: KanjiLabelId | null;
+  /**
+   * 라벨 필터가 켜져 있을 때 모든 급수를 볼지. 라벨은 급수를 가로지르는 모음이라 켜면 기본이 "모든 급수"이고,
+   * 급수 탭을 누르면 그 안으로 좁힌다. 라벨 필터가 꺼져 있으면 쓰지 않는다.
+   */
+  labelAllLevels: boolean;
   setLevel: (level: JlptLevel) => void;
   setFilter: (filter: KanjiFilter) => void;
+  setLabelFilter: (id: KanjiLabelId | null) => void;
+  setLabelAllLevels: (all: boolean) => void;
 }
 
 export const useKanjiView = create<KanjiView>()(
@@ -65,10 +75,26 @@ export const useKanjiView = create<KanjiView>()(
     (set) => ({
       level: "N5",
       filter: "all",
+      labelFilter: null,
+      labelAllLevels: true,
       setLevel: (level) => set({ level }),
       setFilter: (filter) => set({ filter }),
+      setLabelFilter: (labelFilter) => set({ labelFilter, labelAllLevels: true }),
+      setLabelAllLevels: (labelAllLevels) => set({ labelAllLevels }),
     }),
-    { name: "kanji-view" }
+    {
+      name: "kanji-view",
+      // 백업 파일에서도 돌아오는 값이라 라벨 id를 다시 검사한다(모르는 값이면 끈다).
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as Partial<KanjiView>;
+        return {
+          ...current,
+          ...p,
+          labelFilter: isKanjiLabelId(p.labelFilter) ? p.labelFilter : null,
+          labelAllLevels: typeof p.labelAllLevels === "boolean" ? p.labelAllLevels : true,
+        };
+      },
+    }
   )
 );
 

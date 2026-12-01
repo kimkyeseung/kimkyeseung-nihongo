@@ -4,7 +4,10 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { getKanjiByLevel, getKanjiEntry } from "../lib/kanji";
 import { useKanjiProgressStore } from "../stores/kanjiProgressStore";
 import { useKanjiView, type KanjiFilter } from "../stores/pageStateStore";
-import KanjiDetailSheet, { KanjiDetail } from "../components/KanjiDetailSheet";
+import KanjiDetailSheet, { KanjiDetail, type KanjiSheetNav } from "../components/KanjiDetailSheet";
+import { KanjiLabelFilterBar, LabelManagerSheet, LabelMarks } from "../components/KanjiLabels";
+import { useKanjiLabelStore } from "../stores/kanjiLabelStore";
+import { filterByLabel, filteredNavWindow, labelName, labelStyle, type KanjiLabelId } from "../lib/kanjiLabels";
 import KanjiQuizSheet from "../components/KanjiQuizSheet";
 import RadicalDetail from "../components/RadicalDetail";
 import type { KanjiEntry } from "../types/kanji";
@@ -13,12 +16,24 @@ import SegmentedTabs from "../components/SegmentedTabs";
 import { useMediaQuery, WIDE_SCREEN_QUERY } from "../hooks/useMediaQuery";
 import { JLPT_LEVELS, type JlptLevel } from "../types/jlpt";
 
+/** 급수 탭의 "모든 급수"(라벨 필터가 켜졌을 때만 보인다). */
+const ALL_LEVELS = "all-levels";
+
 function KanjiPage() {
   // 보고 있던 급수는 페이지를 떠나도 유지된다(pageStateStore 주석 참고).
   const level = useKanjiView((s) => s.level);
   const setLevel = useKanjiView((s) => s.setLevel);
   const filter = useKanjiView((s) => s.filter);
   const setFilter = useKanjiView((s) => s.setFilter);
+  const labelFilter = useKanjiView((s) => s.labelFilter);
+  const labelAllLevels = useKanjiView((s) => s.labelAllLevels);
+  const setLabelFilter = useKanjiView((s) => s.setLabelFilter);
+  const setLabelAllLevels = useKanjiView((s) => s.setLabelAllLevels);
+  const byKanji = useKanjiLabelStore((s) => s.byKanji);
+  const labelNames = useKanjiLabelStore((s) => s.names);
+  const [labelsOpen, setLabelsOpen] = useState(false);
+  // 라벨 필터가 켜져 있고 "모든 급수"를 고른 상태 — 격자가 급수를 가로지른다.
+  const scopeAll = labelFilter !== null && labelAllLevels;
   // 열린 한자 상세는 주소(`?k=水`)에 싣는다. 예전엔 로컬 state라 **휴대폰의 뒤로가기가 시트가 아니라
   // 한자 페이지 자체를 닫았다.** 열 때 기록을 하나 쌓고(push) 닫을 때 그걸 되돌리므로, 뒤로가기는
   // 시트만 닫고 목록에 남는다. 스와이프로 옆 글자로 갈 때는 replace — 몇 글자를 넘겨 봤든 뒤로가기
@@ -54,7 +69,13 @@ function KanjiPage() {
     else setSearchParams({}, { replace: true });
   }
 
-  function handleLevel(lv: JlptLevel) {
+  function handleLevel(key: JlptLevel | typeof ALL_LEVELS) {
+    if (key === ALL_LEVELS) {
+      setLabelAllLevels(true);
+      return;
+    }
+    const lv = key;
+    setLabelAllLevels(false);
     setLevel(lv);
     // 넓은 화면에서 급수를 바꾸면 패널도 그 급수의 글자로 옮긴다(아래 panelEntry).
     if (isWide && selectedChar) setSearchParams({}, { replace: true });
@@ -67,7 +88,10 @@ function KanjiPage() {
   useEffect(() => {
     if (!isWide || !selected || syncedChar.current === selected.kanji) return;
     syncedChar.current = selected.kanji;
-    if (selected.jlptLevel !== useKanjiView.getState().level) setLevel(selected.jlptLevel);
+    const view = useKanjiView.getState();
+    // "모든 급수"를 보는 중이면 격자가 이미 그 글자를 품고 있다.
+    if (view.labelFilter && view.labelAllLevels) return;
+    if (selected.jlptLevel !== view.level) setLevel(selected.jlptLevel);
   }, [isWide, selected, setLevel]);
 
   // 테스트를 열 때마다 문제를 새로 섞고 싶어서, "테스트" 버튼을 누를 때마다
@@ -78,31 +102,63 @@ function KanjiPage() {
   const learnedSet = useMemo(() => new Set(learned), [learned]);
 
   const levelKanji = useMemo(() => getKanjiByLevel(level), [level]);
+  // 라벨 필터를 적용한 범위(급수 하나, 또는 모든 급수). 진도·테스트·학습 상태 필터가 전부 이걸 기준으로 센다.
+  const scopeKanji = useMemo(() => {
+    if (!labelFilter) return levelKanji;
+    const base = scopeAll ? JLPT_LEVELS.flatMap((lv) => getKanjiByLevel(lv)) : levelKanji;
+    return filterByLabel(base, byKanji, labelFilter);
+  }, [labelFilter, scopeAll, levelKanji, byKanji]);
   const unlearnedKanji = useMemo(
-    () => levelKanji.filter((k) => !learnedSet.has(k.kanji)),
-    [levelKanji, learnedSet]
+    () => scopeKanji.filter((k) => !learnedSet.has(k.kanji)),
+    [scopeKanji, learnedSet]
   );
-  const learnedCount = levelKanji.length - unlearnedKanji.length;
+  const learnedCount = scopeKanji.length - unlearnedKanji.length;
 
-  // 필터는 넓은 화면에서만 보인다 — 좁은 화면의 격자는 언제나 전체다.
+  // 학습 상태 필터는 넓은 화면에서만 보인다 — 좁은 화면은 라벨 필터만 있다.
   const activeFilter: KanjiFilter = isWide ? filter : "all";
-  const visibleKanji =
-    activeFilter === "unlearned"
-      ? unlearnedKanji
-      : activeFilter === "learned"
-        ? levelKanji.filter((k) => learnedSet.has(k.kanji))
-        : levelKanji;
+  // 넘기기의 기준 목록이기도 해서 memo로 묶는다(아래 navMemo가 참조로 비교한다).
+  const visibleKanji = useMemo(
+    () =>
+      activeFilter === "unlearned"
+        ? unlearnedKanji
+        : activeFilter === "learned"
+          ? scopeKanji.filter((k) => learnedSet.has(k.kanji))
+          : scopeKanji,
+    [activeFilter, unlearnedKanji, scopeKanji, learnedSet]
+  );
 
   // 패널은 비어 있으면 안 된다. 고른 글자가 없으면 지금 격자의 첫 글자를 보여준다.
-  // 고른 글자가 필터에서 빠져도(미완료만 보다가 학습 완료로 표시) 그대로 둔다 — 보던 글자가 사라지면 안 된다.
+  // 고른 글자가 필터에서 빠져도(미완료만 보다가 학습 완료로 표시, 라벨을 뗌) 그대로 둔다 — 보던 글자가 사라지면 안 된다.
   const panelEntry =
-    selected && selected.jlptLevel === level ? selected : (visibleKanji[0] ?? levelKanji[0] ?? null);
+    selected && (scopeAll || selected.jlptLevel === level)
+      ? selected
+      : (visibleKanji[0] ?? levelKanji[0] ?? null);
   const shownEntry = isWide ? panelEntry : selected;
   // 주소의 글자가 앱 한자가 아니면 부수다(아니면 RadicalDetail이 "정보가 없어요"를 보여준다).
   const panelRadical = selectedChar && !selected ? selectedChar : null;
 
-  // 넘겨 보기는 그 글자의 급수 목록 안에서 한다(보통은 지금 보는 급수와 같다 — 다른 급수의 글자를
-  // 주소로 직접 연 경우에도 그 급수 안에서 넘어가게). 필터와는 상관없이 급수 전체를 넘긴다.
+  // **필터가 걸려 있으면 이전·다음은 격자에 보이는 목록 그대로 넘긴다**(사용자 요청 — 라벨·학습 상태 필터 둘 다).
+  // 보는 중에 그 글자가 목록에서 빠지면(라벨을 뗐다) 빠지기 전 목록의 자리로 옆 글자를 잡는다 — 그래서 "그 글자가
+  // 들어 있던 마지막 목록"을 기억해 둔다(렌더 중 파생 state). 필터 밖의 글자(관계 칩·주소로 엶)는 예전처럼 급수 전체.
+  const filtering = labelFilter !== null || activeFilter !== "all";
+  const [navMemo, setNavMemo] = useState<{ char: string; list: KanjiEntry[] } | null>(null);
+  if (
+    filtering &&
+    shownEntry &&
+    visibleKanji.some((k) => k.kanji === shownEntry.kanji) &&
+    (navMemo?.char !== shownEntry.kanji || navMemo.list !== visibleKanji)
+  ) {
+    setNavMemo({ char: shownEntry.kanji, list: visibleKanji });
+  }
+  const filteredWindow =
+    filtering && shownEntry
+      ? filteredNavWindow(
+          visibleKanji,
+          shownEntry.kanji,
+          navMemo?.char === shownEntry.kanji ? navMemo.list : undefined
+        )
+      : null;
+
   const siblings = useMemo(() => (shownEntry ? getKanjiByLevel(shownEntry.jlptLevel) : []), [shownEntry]);
   const selectedIndex = shownEntry ? siblings.findIndex((k) => k.kanji === shownEntry.kanji) : -1;
 
@@ -115,21 +171,47 @@ function KanjiPage() {
     setSearchParams({ k: char }, { state: isWide ? null : { kanjiSheet: sheetDepth + 1 } });
   }
 
-  function moveKanji(delta: number) {
-    const next = siblings[selectedIndex + delta];
-    if (next) setSearchParams({ k: next.kanji }, { replace: true, state: location.state });
+  function moveTo(next: KanjiEntry) {
+    setSearchParams({ k: next.kanji }, { replace: true, state: location.state });
   }
 
-  const nav =
-    selectedIndex >= 0
-      ? {
-          position: `${selectedIndex + 1} / ${siblings.length}`,
-          onPrev: selectedIndex > 0 ? () => moveKanji(-1) : undefined,
-          onNext: selectedIndex < siblings.length - 1 ? () => moveKanji(1) : undefined,
-          prev: siblings[selectedIndex - 1],
-          next: siblings[selectedIndex + 1],
-        }
+  function navFrom(
+    prev: KanjiEntry | undefined,
+    next: KanjiEntry | undefined,
+    position: string,
+    scopeMark?: string
+  ): KanjiSheetNav {
+    return {
+      position,
+      onPrev: prev ? () => moveTo(prev) : undefined,
+      onNext: next ? () => moveTo(next) : undefined,
+      prev,
+      next,
+      scopeMark,
+    };
+  }
+
+  const nav: KanjiSheetNav | undefined = filteredWindow
+    ? navFrom(
+        filteredWindow.prev,
+        filteredWindow.next,
+        `${filteredWindow.index >= 0 ? filteredWindow.index + 1 : "–"} / ${filteredWindow.total}${
+          labelFilter ? ` ${labelStyle(labelFilter).shape}` : ""
+        }`,
+        labelFilter ? labelStyle(labelFilter).shape : undefined
+      )
+    : selectedIndex >= 0
+      ? navFrom(siblings[selectedIndex - 1], siblings[selectedIndex + 1], `${selectedIndex + 1} / ${siblings.length}`)
       : undefined;
+
+  const labelActions = {
+    onFilterLabel: (id: KanjiLabelId) => {
+      setLabelFilter(id);
+      // 좁은 화면은 시트를 닫고 그 라벨의 목록을 보여준다. 넓은 화면은 패널이 그대로 남는다.
+      if (!isWide) closeKanji();
+    },
+    onManageLabels: () => setLabelsOpen(true),
+  };
 
   function handleStartQuiz() {
     setQuizSessionId((id) => id + 1);
@@ -150,14 +232,29 @@ function KanjiPage() {
   const levelTabs = (
     // 급수 5칸은 375px에 겨우 들어간다(재보면 딱 맞다) — 글자가 길어지거나 화면이 더
     // 좁아지면 바로 넘치므로 scrollable을 유지한다.
-    <SegmentedTabs
+    // 라벨 필터가 켜지면 맨 앞에 "모든 급수"가 생긴다(라벨은 급수를 가로지르는 모음이다).
+    <SegmentedTabs<JlptLevel | typeof ALL_LEVELS>
       className={isWide ? "" : "mt-4"}
       scrollable
-      options={JLPT_LEVELS.map((lv) => ({ key: lv, label: lv }))}
-      value={level}
+      options={[
+        ...(labelFilter ? [{ key: ALL_LEVELS, label: "모든 급수" } as const] : []),
+        ...JLPT_LEVELS.map((lv) => ({ key: lv, label: lv })),
+      ]}
+      value={scopeAll ? ALL_LEVELS : level}
       onChange={handleLevel}
     />
   );
+
+  const labelBar = (
+    <KanjiLabelFilterBar
+      className="mt-3"
+      value={labelFilter}
+      onChange={setLabelFilter}
+      onManage={() => setLabelsOpen(true)}
+    />
+  );
+  const scopeName = scopeAll ? "모든 급수" : level;
+  const labelTitle = labelFilter ? `${labelStyle(labelFilter).shape} ${labelName(labelFilter, labelNames)}` : null;
 
   return (
     <div className="mx-auto max-w-6xl p-4 sm:p-6 lg:px-8">
@@ -170,9 +267,10 @@ function KanjiPage() {
         <>
           <h2 className="text-xl text-primary">漢 한자 공부</h2>
           {levelTabs}
+          {labelBar}
           <div className="mt-3 flex items-center justify-between gap-2">
             <p className="text-sm text-gray-400">
-              {learnedCount} / {levelKanji.length}자 학습 완료
+              {learnedCount} / {scopeKanji.length}자 학습 완료
             </p>
             {quizButton("px-4 py-1.5 text-sm")}
           </div>
@@ -185,12 +283,13 @@ function KanjiPage() {
               절반 높이로 줄어 음독·훈독부터 스크롤해야 했다 — 패널은 상세 하나만 담는다. */}
           {isWide && (
             <>
-              <div className="flex items-center gap-3">
+              {labelBar}
+              <div className="mt-3 flex items-center gap-3">
                 <SegmentedTabs
                   fill
                   className="flex-1"
                   options={[
-                    { key: "all", label: "전체", hint: String(levelKanji.length) },
+                    { key: "all", label: "전체", hint: String(scopeKanji.length) },
                     { key: "unlearned", label: "미완료", hint: String(unlearnedKanji.length) },
                     { key: "learned", label: "학습 완료", hint: String(learnedCount) },
                   ]}
@@ -203,20 +302,46 @@ function KanjiPage() {
                 <div className="h-2 flex-1 overflow-hidden rounded-full bg-gray-100">
                   <div
                     className="h-full rounded-full bg-primary transition-[width]"
-                    style={{ width: `${levelKanji.length ? (learnedCount / levelKanji.length) * 100 : 0}%` }}
+                    style={{ width: `${scopeKanji.length ? (learnedCount / scopeKanji.length) * 100 : 0}%` }}
                   />
                 </div>
                 <p className="shrink-0 text-sm text-gray-500">
-                  {level} <span className="text-primary">{learnedCount}</span> / {levelKanji.length}자 학습 완료
+                  {scopeName}
+                  {labelTitle && ` · ${labelTitle}`} <span className="text-primary">{learnedCount}</span> /{" "}
+                  {scopeKanji.length}자 학습 완료
                 </p>
               </div>
             </>
           )}
 
           {visibleKanji.length === 0 ? (
-            <p className="mt-10 text-center text-gray-400">
-              {activeFilter === "unlearned" ? "🎉 이 급수의 한자를 전부 익혔어요!" : "아직 학습 완료한 한자가 없어요."}
-            </p>
+            labelFilter && scopeKanji.length === 0 ? (
+              <div className="mt-10 text-center text-gray-400">
+                <p>
+                  {scopeAll
+                    ? `아직 ${labelTitle} 라벨을 붙인 한자가 없어요.`
+                    : `${level}에는 ${labelTitle} 라벨을 붙인 한자가 없어요.`}
+                </p>
+                {scopeAll ? (
+                  <p className="mt-1 text-xs">한자 상세에서 라벨을 붙일 수 있어요.</p>
+                ) : (
+                  <button
+                    onClick={() => setLabelAllLevels(true)}
+                    className="mt-3 rounded-full border-2 border-gray-100 bg-white px-4 py-1.5 text-sm text-info"
+                  >
+                    모든 급수 보기
+                  </button>
+                )}
+              </div>
+            ) : (
+              <p className="mt-10 text-center text-gray-400">
+                {activeFilter === "unlearned"
+                  ? labelFilter
+                    ? "🎉 이 라벨의 한자를 전부 익혔어요!"
+                    : "🎉 이 급수의 한자를 전부 익혔어요!"
+                  : "아직 학습 완료한 한자가 없어요."}
+              </p>
+            )
           ) : (
             // 넓은 화면은 칸을 작게(약 80px) 많이 — 글자를 훑어보는 격자이고, 크게 보는 건 패널이 한다.
             <div className="mt-4 grid grid-cols-4 gap-3 sm:grid-cols-6 lg:grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] lg:gap-2.5">
@@ -241,6 +366,7 @@ function KanjiPage() {
                         ✓
                       </span>
                     )}
+                    <LabelMarks kanji={k.kanji} />
                     <span className="font-ja text-3xl leading-none">{k.kanji}</span>
                     {/* 넓은 화면은 한국 한자음을 같이 — 훑어보며 아는 글자를 가려낼 단서다. */}
                     {isWide && k.koreanReading[0] && (
@@ -265,7 +391,13 @@ function KanjiPage() {
                 </Suspense>
               ) : (
                 panelEntry && (
-                  <KanjiDetail entry={panelEntry} nav={nav} strokeSize={200} onSelectChar={jumpToKanji} />
+                  <KanjiDetail
+                    entry={panelEntry}
+                    nav={nav}
+                    strokeSize={200}
+                    onSelectChar={jumpToKanji}
+                    labelActions={labelActions}
+                  />
                 )
               )}
             </div>
@@ -284,7 +416,9 @@ function KanjiPage() {
         onLeave={() => {}}
         nav={nav}
         onSelectChar={jumpToKanji}
+        labelActions={labelActions}
       />
+      <LabelManagerSheet open={labelsOpen} onClose={() => setLabelsOpen(false)} />
       <KanjiQuizSheet key={quizSessionId} pool={quizPool} onClose={() => setQuizPool(null)} />
     </div>
   );
