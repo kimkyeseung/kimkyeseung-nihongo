@@ -197,6 +197,7 @@ export function KanjiDetail({
   const wordLink = useWordLink();
   const isLearned = useKanjiProgressStore((s) => s.learned.includes(entry.kanji));
   const toggleLearned = useKanjiProgressStore((s) => s.toggleLearned);
+  const learnedList = useKanjiProgressStore((s) => s.learned);
   const recordProgress = useGamificationStore((s) => s.recordProgress);
   const celebrate = useConfettiStore((s) => s.celebrate);
   const examples = findWordsContainingKanji(entry.kanji);
@@ -370,30 +371,43 @@ export function KanjiDetail({
             {[
               { entry: nav.prev, go: goPrev, label: "이전 한자", arrow: "‹" },
               { entry: nav.next, go: goNext, label: "다음 한자", arrow: "›" },
-            ].map(({ entry: side, go, label, arrow }) =>
-              side && go ? (
+            ].map(({ entry: side, go, label, arrow }) => {
+              if (!side || !go) return <span key={label} aria-hidden />;
+              const sideLearned = learnedList.includes(side.kanji);
+              return (
                 <button
                   key={label}
                   onClick={() => {
                     go();
                     rootRef.current?.closest(".overflow-y-auto")?.scrollTo({ top: 0 });
                   }}
-                  aria-label={`${label} ${side.kanji} 보기`}
-                  className={`btn-press flex items-center gap-2 rounded-2xl border-2 border-gray-100 bg-white px-3 py-2 shadow-sm ${
-                    arrow === "›" ? "flex-row-reverse text-right" : "text-left"
-                  }`}
+                  aria-label={`${label} ${side.kanji} 보기${sideLearned ? " (학습 완료)" : ""}`}
+                  className={`btn-press flex items-center gap-2 rounded-2xl border-2 px-3 py-2 shadow-sm ${
+                    sideLearned ? "border-primary/40 bg-primary/5" : "border-gray-100 bg-white"
+                  } ${arrow === "›" ? "flex-row-reverse text-right" : "text-left"}`}
                 >
                   <span className="text-xl text-gray-400">{arrow}</span>
                   <span className="font-ja text-2xl">{side.kanji}</span>
-                  <span className="min-w-0 text-xs text-gray-500">
-                    <span className="block">{label}</span>
-                    {side.koreanReading[0] && <span className="block truncate">{side.koreanReading[0]}</span>}
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span
+                      className={`flex items-center gap-1 text-xs text-gray-400 ${
+                        arrow === "›" ? "flex-row-reverse" : ""
+                      }`}
+                    >
+                      {label}
+                      {sideLearned && (
+                        <span className="rounded-full bg-primary/15 px-1.5 py-px text-[10px] font-bold text-primary">
+                          완료
+                        </span>
+                      )}
+                    </span>
+                    {side.koreanReading[0] && (
+                      <span className="truncate text-sm font-bold text-gray-700">{side.koreanReading[0]}</span>
+                    )}
                   </span>
                 </button>
-              ) : (
-                <span key={label} aria-hidden />
-              )
-            )}
+              );
+            })}
           </div>
         )}
       </motion.div>
