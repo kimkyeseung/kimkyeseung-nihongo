@@ -2,6 +2,8 @@ import { getKanjiEntry } from "../lib/kanji";
 import { radicalFormsOf, relationsFor, useKanjiStructureData } from "../lib/kanjiRelations";
 import type { KanjiRadicalsData } from "../lib/kanjiRelations";
 import { useKanjiProgressStore } from "../stores/kanjiProgressStore";
+import { LabelDots } from "./KanjiLabels";
+import { useKanjiLabelStore } from "../stores/kanjiLabelStore";
 
 /**
  * 한자 상세의 "비슷하게 생긴 한자 / 들어 있는 한자 / 부수로 쓸 때 / 이 한자가 들어간 한자" 칩.
@@ -51,20 +53,25 @@ export function CharChip({
   learned: string[];
   onSelect: (char: string) => void;
 }) {
+  // 라벨 도형이 칩 안 위쪽에 들어가므로, 그 칩만 내용을 4px 내린다(높이는 그대로 — py-1 → pt-2 pb-0).
+  const labeled = useKanjiLabelStore((s) => (s.byKanji[char]?.length ?? 0) > 0);
   const entry = getKanjiEntry(char);
   const radical = entry ? undefined : radicals[char];
   if (!entry && !radical) return null;
   const reading = entry ? entry.koreanReading[0] : radical?.k;
+  // ✓가 붙으면 칩이 넓어지므로 오른쪽 여백을 4px 줄인다.
+  const done = entry !== undefined && learned.includes(char);
   return (
     <button
       onClick={() => onSelect(char)}
       aria-label={`${radical ? "부수" : "한자"} ${char} 보기`}
-      className="btn-press flex items-center gap-1 rounded-2xl border-2 border-gray-100 bg-white px-2.5 py-1 shadow-sm"
+      className={`btn-press relative flex items-center gap-1 rounded-2xl border-2 border-gray-100 bg-white pl-2.5 shadow-sm ${entry && labeled ? "pt-2 pb-0" : "py-1"} ${done ? "pr-1.5" : "pr-2.5"}`}
     >
       <span className="font-ja text-xl">{char}</span>
       {reading && <span className="text-xs text-gray-500">{reading}</span>}
       {radical && <span className="rounded-full bg-accent/15 px-1.5 text-[10px] text-accent">부수</span>}
-      {entry && learned.includes(char) && <span className="text-xs text-primary">✓</span>}
+      {done && <span className="text-xs text-primary">✓</span>}
+      {entry && <LabelDots kanji={char} />}
     </button>
   );
 }

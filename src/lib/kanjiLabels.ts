@@ -17,6 +17,8 @@ export type KanjiLabelStyle = {
   defaultName: string;
   /** 도형 색 — Tailwind가 찾을 수 있게 클래스 문자열을 통째로 적는다. */
   text: string;
+  /** 작은 점(한자 칩의 라벨 표시) 배경 */
+  dot: string;
   /** 칩 배경·테두리 */
   chip: string;
 };
@@ -24,14 +26,14 @@ export type KanjiLabelStyle = {
 // 무채색이 아니라 다크 모드 반전("다크 모드" 절)과 상관없다. 회색만 gray-*라 같이 뒤집히는데, 어두운 바탕에서도
 // 읽히는 쪽으로 뒤집히므로 괜찮다.
 export const KANJI_LABELS: readonly KanjiLabelStyle[] = [
-  { id: "yellow", shape: "★", defaultName: "즐겨찾기", text: "text-yellow-500", chip: "bg-yellow-400/15 border-yellow-400/50" },
-  { id: "red", shape: "●", defaultName: "빨강", text: "text-red-500", chip: "bg-red-500/10 border-red-500/40" },
-  { id: "orange", shape: "▲", defaultName: "주황", text: "text-orange-500", chip: "bg-orange-500/10 border-orange-500/40" },
-  { id: "green", shape: "■", defaultName: "초록", text: "text-green-600", chip: "bg-green-500/10 border-green-500/40" },
-  { id: "sky", shape: "◆", defaultName: "하늘", text: "text-sky-500", chip: "bg-sky-500/10 border-sky-500/40" },
-  { id: "blue", shape: "▼", defaultName: "파랑", text: "text-blue-600", chip: "bg-blue-600/10 border-blue-600/40" },
-  { id: "purple", shape: "♥", defaultName: "보라", text: "text-purple-500", chip: "bg-purple-500/10 border-purple-500/40" },
-  { id: "gray", shape: "✚", defaultName: "회색", text: "text-gray-500", chip: "bg-gray-500/10 border-gray-500/40" },
+  { id: "yellow", shape: "★", defaultName: "즐겨찾기", text: "text-yellow-500", dot: "bg-yellow-500", chip: "bg-yellow-400/15 border-yellow-400/50" },
+  { id: "red", shape: "●", defaultName: "빨강", text: "text-red-500", dot: "bg-red-500", chip: "bg-red-500/10 border-red-500/40" },
+  { id: "orange", shape: "▲", defaultName: "주황", text: "text-orange-500", dot: "bg-orange-500", chip: "bg-orange-500/10 border-orange-500/40" },
+  { id: "green", shape: "■", defaultName: "초록", text: "text-green-600", dot: "bg-green-600", chip: "bg-green-500/10 border-green-500/40" },
+  { id: "sky", shape: "◆", defaultName: "하늘", text: "text-sky-500", dot: "bg-sky-500", chip: "bg-sky-500/10 border-sky-500/40" },
+  { id: "blue", shape: "▼", defaultName: "파랑", text: "text-blue-600", dot: "bg-blue-600", chip: "bg-blue-600/10 border-blue-600/40" },
+  { id: "purple", shape: "♥", defaultName: "보라", text: "text-purple-500", dot: "bg-purple-500", chip: "bg-purple-500/10 border-purple-500/40" },
+  { id: "gray", shape: "✚", defaultName: "회색", text: "text-gray-500", dot: "bg-gray-500", chip: "bg-gray-500/10 border-gray-500/40" },
 ];
 
 export const FAVORITE_LABEL: KanjiLabelId = "yellow";

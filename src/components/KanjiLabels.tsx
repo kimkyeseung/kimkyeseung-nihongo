@@ -486,3 +486,18 @@ export function LabelManagerSheet({ open, onClose }: { open: boolean; onClose: (
     document.body
   );
 }
+
+/** 한자 칩 안 위쪽 가운데의 라벨 도형(★●▲…, 8px) — 붙은 라벨을 알린다. 칩이 `relative`여야 한다. */
+export function LabelDots({ kanji }: { kanji: string }) {
+  const ids = useKanjiLabelStore((s) => s.byKanji[kanji]) ?? EMPTY;
+  if (ids.length === 0) return null;
+  return (
+    <span className="absolute top-0.5 left-1/2 flex -translate-x-1/2 gap-px rounded-full bg-white px-0.5 text-[8px] leading-none" aria-hidden>
+      {ids.map((id) => (
+        <span key={id} className={labelStyle(id).text}>
+          {labelStyle(id).shape}
+        </span>
+      ))}
+    </span>
+  );
+}
