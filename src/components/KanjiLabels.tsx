@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { useKanjiLabelStore } from "../stores/kanjiLabelStore";
@@ -62,8 +62,7 @@ export function FavoriteButton({ kanji }: { kanji: string }) {
 }
 
 /**
- * 한자 상세의 라벨 줄 — 붙은 라벨 칩 + 「+ 라벨」(누르면 아래에 8개 고르기가 펼쳐진다).
- * 팝업이 아니라 펼침인 이유: 시트 안이라 포털 위치 잡기가 필요 없고, 손가락으로 연달아 누르기 쉽다.
+ * 한자 상세의 라벨 줄 — 붙은 라벨 칩 + 「+ 라벨」(누르면 8개 고르기가 팝업으로 뜬다 — `AnchoredPopover`).
  */
 export function KanjiLabelRow({
   kanji,
@@ -78,26 +77,19 @@ export function KanjiLabelRow({
 }) {
   const ids = useKanjiLabelStore((s) => s.byKanji[kanji]) ?? EMPTY;
   const names = useKanjiLabelStore((s) => s.names);
-  const toggle = useKanjiLabelStore((s) => s.toggle);
-  const [open, setOpen] = useState(false);
+  const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const full = ids.length >= MAX_LABELS_PER_KANJI;
-  const rootRef = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setAnchor(null), []);
 
-  // 펼친 고르기는 바깥을 누르면 닫는다(사용자 요청). 바깥 누름은 그대로 흘려보낸다 — 옆 버튼·이전/다음을
-  // 누르면 고르기가 닫히면서 그 버튼도 눌린다. 안쪽(칩·「+ 라벨」·라벨 칸)은 자기 일을 한다.
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", onDown, true);
-    return () => {
-      document.removeEventListener("pointerdown", onDown, true);
-    };
-  }, [open]);
+  // 옆 글자로 넘기면 닫는다 — 팝업이 엉뚱한 글자의 라벨을 들고 있지 않게.
+  const [lastKanji, setLastKanji] = useState(kanji);
+  if (kanji !== lastKanji) {
+    setLastKanji(kanji);
+    setAnchor(null);
+  }
 
   return (
-    <div ref={rootRef} className="mt-3">
+    <div className="mt-3">
       <div className="flex flex-wrap items-center gap-1.5">
         {ids.map((id) => {
           const style = labelStyle(id);
@@ -124,47 +116,64 @@ export function KanjiLabelRow({
           );
         })}
         <button
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
+          onClick={(e) => setAnchor(anchor ? null : e.currentTarget.getBoundingClientRect())}
+          aria-expanded={anchor !== null}
+          aria-haspopup="dialog"
           className="rounded-full border border-dashed border-gray-300 px-2.5 py-0.5 text-xs text-gray-500 hover:bg-gray-50"
         >
-          {open ? "닫기" : ids.length ? "+ 라벨" : "+ 라벨 붙이기"}
+          {ids.length ? "+ 라벨" : "+ 라벨 붙이기"}
         </button>
       </div>
 
-      {open && (
-        <div className="mt-2 rounded-2xl border-2 border-gray-100 bg-gray-50 p-2">
-          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-            {KANJI_LABELS.map((style) => {
-              const on = ids.includes(style.id);
-              const blocked = !on && full;
-              return (
-                <button
-                  key={style.id}
-                  onClick={() => toggle(kanji, style.id)}
-                  disabled={blocked}
-                  aria-pressed={on}
-                  className={`flex min-w-0 items-center gap-1.5 rounded-xl border-2 px-2 py-1.5 text-left text-xs disabled:opacity-40 ${
-                    on ? `${style.chip} text-gray-700` : "border-transparent bg-white text-gray-500"
-                  }`}
-                >
-                  <span className={`text-sm ${style.text}`}>{style.shape}</span>
-                  <span className="min-w-0 flex-1 truncate">{labelName(style.id, names)}</span>
-                  {on && <span className="text-primary">✓</span>}
-                </button>
-              );
-            })}
-          </div>
-          <div className="mt-2 flex items-center justify-between gap-2 px-1 text-[11px] text-gray-400">
-            <span>{full ? `라벨은 ${MAX_LABELS_PER_KANJI}개까지 붙일 수 있어요` : `${MAX_LABELS_PER_KANJI}개까지 붙일 수 있어요`}</span>
-            {onManageLabels && (
-              <button onClick={onManageLabels} className="shrink-0 text-info hover:underline">
-                이름 바꾸기 →
-              </button>
-            )}
-          </div>
+      <AnchoredPopover anchor={anchor} onClose={close} label={`${kanji} 라벨`} className="w-72">
+        <LabelGrid kanji={kanji} ids={ids} />
+        <div className="mt-2 flex items-center justify-between gap-2 px-1 text-[11px] text-gray-400">
+          <span>
+            {full ? "라벨은 " : ""}
+            {MAX_LABELS_PER_KANJI}개까지 붙일 수 있어요
+          </span>
+          {onManageLabels && (
+            <button
+              onClick={() => {
+                close();
+                onManageLabels();
+              }}
+              className="shrink-0 text-info hover:underline"
+            >
+              이름 바꾸기 →
+            </button>
+          )}
         </div>
-      )}
+      </AnchoredPopover>
+    </div>
+  );
+}
+
+/** 라벨 8칸 — 한자 상세의 팝업과 격자의 빠른 고르기가 같이 쓴다. */
+function LabelGrid({ kanji, ids }: { kanji: string; ids: KanjiLabelId[] }) {
+  const names = useKanjiLabelStore((s) => s.names);
+  const toggle = useKanjiLabelStore((s) => s.toggle);
+  const full = ids.length >= MAX_LABELS_PER_KANJI;
+  return (
+    <div className="grid grid-cols-2 gap-1">
+      {KANJI_LABELS.map((style) => {
+        const on = ids.includes(style.id);
+        return (
+          <button
+            key={style.id}
+            onClick={() => toggle(kanji, style.id)}
+            disabled={!on && full}
+            aria-pressed={on}
+            className={`flex min-w-0 items-center gap-1.5 rounded-xl border-2 px-2 py-1.5 text-left text-xs disabled:opacity-40 ${
+              on ? `${style.chip} text-gray-700` : "border-transparent bg-gray-50 text-gray-500"
+            }`}
+          >
+            <span className={`text-sm ${style.text}`}>{style.shape}</span>
+            <span className="min-w-0 flex-1 truncate">{labelName(style.id, names)}</span>
+            {on && <span className="text-primary">✓</span>}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -241,12 +250,86 @@ export function KanjiLabelFilterBar({
 const POPOVER_MARGIN = 8;
 
 /**
- * 격자 칸을 길게 눌렀을 때 뜨는 빠른 라벨 고르기. 칸 바로 아래(자리가 없으면 위)에 뜬다.
+ * 누른 자리 바로 아래(자리가 없으면 위)에 뜨는 작은 팝업 — 격자 칸의 빠른 고르기와 한자 상세의 「+ 라벨」이 같이 쓴다.
+ * 흐름 밖에 뜨므로 열어도 아래 내용이 밀리지 않는다(한자 상세에서 펼침이었을 땐 보던 자리가 움직였다 — 사용자 요청).
  *
  * 뒤에 투명한 막을 깔아 **바깥을 누르면 닫히기만** 한다 — 막이 없으면 닫으려고 누른 옆 칸이 상세로 열린다.
  * 막이 화면을 덮으므로 스크롤도 막힌다(그래서 스크롤에 따라 팝업을 옮길 필요가 없다). 페이지 전환의 transform 때문에
- * body로 포털한다(ActionMenu와 같은 이유).
+ * body로 포털한다(ActionMenu와 같은 이유). Escape·←/→는 **캡처 단계에서 삼킨다** — 한자 시트도 window의 keydown을
+ * 듣고 있어서, 안 막으면 팝업과 시트가 함께 닫히거나 뒤의 글자가 넘어간다.
  */
+function AnchoredPopover({
+  anchor,
+  onClose,
+  label,
+  className = "w-64",
+  children,
+}: {
+  /** null이면 닫혀 있다 */
+  anchor: DOMRect | null;
+  onClose: () => void;
+  label: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+
+  // 실제 크기를 재야 화면 밖으로 나가는지 안다 — 재기 전에는 숨겨 둔다(ActionMenu와 같은 방식).
+  const measure = (el: HTMLDivElement | null) => {
+    if (!el || !anchor || pos) return;
+    const { width, height } = el.getBoundingClientRect();
+    const below = anchor.bottom + 6;
+    const top =
+      below + height > window.innerHeight - POPOVER_MARGIN ? Math.max(POPOVER_MARGIN, anchor.top - height - 6) : below;
+    const left = Math.min(
+      Math.max(POPOVER_MARGIN, anchor.left + anchor.width / 2 - width / 2),
+      window.innerWidth - width - POPOVER_MARGIN
+    );
+    setPos({ top, left });
+  };
+
+  // 새 자리로 열리면 다시 잰다.
+  const [lastAnchor, setLastAnchor] = useState<DOMRect | null>(null);
+  if (anchor !== lastAnchor) {
+    setLastAnchor(anchor);
+    setPos(null);
+  }
+
+  useEffect(() => {
+    if (!anchor) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" || e.key === "ArrowLeft" || e.key === "ArrowRight") e.stopPropagation();
+    };
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("resize", onClose);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("resize", onClose);
+    };
+  }, [anchor, onClose]);
+
+  if (!anchor) return null;
+
+  return createPortal(
+    <>
+      {/* pointerdown이 아니라 click으로 닫는다 — 누르는 순간 막이 사라지면 뗄 때의 click이 밑의 칸에 닿아 상세가 열린다. */}
+      <div className="fixed inset-0 z-40" onClick={onClose} aria-hidden />
+      <div
+        ref={measure}
+        role="dialog"
+        aria-label={label}
+        className={`fixed z-40 rounded-2xl border-2 border-gray-100 bg-white p-2 shadow-lg ${className}`}
+        style={pos ? { top: pos.top, left: pos.left } : { top: 0, left: 0, visibility: "hidden" }}
+      >
+        {children}
+      </div>
+    </>,
+    document.body
+  );
+}
+
+/** 격자 칸을 길게 눌렀을 때 뜨는 빠른 고르기 — 학습 완료 + 라벨. */
 export function LabelQuickPicker({
   kanji,
   level,
@@ -264,96 +347,35 @@ export function LabelQuickPicker({
   // 학습 완료도 여기서 바꾼다(사용자 요청) — 한자 상세의 버튼과 같은 훅이라 XP·기록·축하가 같다.
   const learned = useKanjiLearnedToggle(kanji, level);
   const ids = useKanjiLabelStore((s) => (kanji ? s.byKanji[kanji] : undefined)) ?? EMPTY;
-  const names = useKanjiLabelStore((s) => s.names);
-  const toggle = useKanjiLabelStore((s) => s.toggle);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
-  const full = ids.length >= MAX_LABELS_PER_KANJI;
+  if (!kanji) return null;
 
-  // 실제 크기를 재야 화면 밖으로 나가는지 안다 — 재기 전에는 숨겨 둔다(ActionMenu와 같은 방식).
-  const measure = (el: HTMLDivElement | null) => {
-    if (!el || !anchor || pos) return;
-    const { width, height } = el.getBoundingClientRect();
-    const below = anchor.bottom + 6;
-    const top = below + height > window.innerHeight - POPOVER_MARGIN ? Math.max(POPOVER_MARGIN, anchor.top - height - 6) : below;
-    const left = Math.min(
-      Math.max(POPOVER_MARGIN, anchor.left + anchor.width / 2 - width / 2),
-      window.innerWidth - width - POPOVER_MARGIN
-    );
-    setPos({ top, left });
-  };
-
-  // 새 칸으로 열리면 다시 잰다.
-  const [lastKey, setLastKey] = useState<string | null>(null);
-  if (kanji !== lastKey) {
-    setLastKey(kanji);
-    setPos(null);
-  }
-
-  useEffect(() => {
-    if (!kanji) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("resize", onClose);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("resize", onClose);
-    };
-  }, [kanji, onClose]);
-
-  if (!kanji || !anchor) return null;
-
-  return createPortal(
-    <>
-      {/* pointerdown이 아니라 click으로 닫는다 — 누르는 순간 막이 사라지면 뗄 때의 click이 밑의 칸에 닿아 상세가 열린다. */}
-      <div className="fixed inset-0 z-30" onClick={onClose} aria-hidden />
-      <div
-        ref={measure}
-        role="dialog"
-        aria-label={`${kanji} 학습 완료·라벨`}
-        className="fixed z-30 w-64 rounded-2xl border-2 border-gray-100 bg-white p-2 shadow-lg"
-        style={pos ? { top: pos.top, left: pos.left } : { top: 0, left: 0, visibility: "hidden" }}
-      >
-        <div className="flex items-center justify-between px-1 pb-1.5">
-          <span className="text-xs text-gray-400">
-            <span className="font-ja mr-1 text-base text-gray-700">{kanji}</span>라벨
-          </span>
-          <span className="text-[11px] text-gray-400">
-            {ids.length} / {MAX_LABELS_PER_KANJI}
-          </span>
-        </div>
-        <button
-          onClick={learned.toggle}
-          aria-pressed={learned.isLearned}
-          className={`mb-1.5 flex w-full items-center justify-center gap-1 rounded-xl border-2 py-1.5 text-sm font-bold ${
-            learned.isLearned ? "border-primary/40 bg-primary/10 text-primary" : "border-transparent bg-gray-50 text-gray-500"
-          }`}
-        >
-          {learned.isLearned ? "✓ 학습 완료" : "학습 완료로 표시"}
-        </button>
-        <div className="grid grid-cols-2 gap-1">
-          {KANJI_LABELS.map((style) => {
-            const on = ids.includes(style.id);
-            return (
-              <button
-                key={style.id}
-                onClick={() => toggle(kanji, style.id)}
-                disabled={!on && full}
-                aria-pressed={on}
-                className={`flex min-w-0 items-center gap-1.5 rounded-xl border-2 px-2 py-1.5 text-left text-xs disabled:opacity-40 ${
-                  on ? `${style.chip} text-gray-700` : "border-transparent bg-gray-50 text-gray-500"
-                }`}
-              >
-                <span className={`text-sm ${style.text}`}>{style.shape}</span>
-                <span className="min-w-0 flex-1 truncate">{labelName(style.id, names)}</span>
-                {on && <span className="text-primary">✓</span>}
-              </button>
-            );
-          })}
-        </div>
-        {full && <p className="px-1 pt-1.5 text-[11px] text-gray-400">라벨은 {MAX_LABELS_PER_KANJI}개까지 붙일 수 있어요</p>}
+  return (
+    <AnchoredPopover anchor={anchor} onClose={onClose} label={`${kanji} 학습 완료·라벨`}>
+      <div className="flex items-center justify-between px-1 pb-1.5">
+        <span className="text-xs text-gray-400">
+          <span className="font-ja mr-1 text-base text-gray-700">{kanji}</span>
+          라벨
+        </span>
+        <span className="text-[11px] text-gray-400">
+          {ids.length} / {MAX_LABELS_PER_KANJI}
+        </span>
       </div>
-    </>,
-    document.body
+      <button
+        onClick={learned.toggle}
+        aria-pressed={learned.isLearned}
+        className={`mb-1.5 flex w-full items-center justify-center gap-1 rounded-xl border-2 py-1.5 text-sm font-bold ${
+          learned.isLearned
+            ? "border-primary/40 bg-primary/10 text-primary"
+            : "border-transparent bg-gray-50 text-gray-500"
+        }`}
+      >
+        {learned.isLearned ? "✓ 학습 완료" : "학습 완료로 표시"}
+      </button>
+      <LabelGrid kanji={kanji} ids={ids} />
+      {ids.length >= MAX_LABELS_PER_KANJI && (
+        <p className="px-1 pt-1.5 text-[11px] text-gray-400">라벨은 {MAX_LABELS_PER_KANJI}개까지 붙일 수 있어요</p>
+      )}
+    </AnchoredPopover>
   );
 }
 

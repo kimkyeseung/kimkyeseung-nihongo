@@ -18,6 +18,7 @@ export const CHANGELOG: ChangelogDay[] = [
       { kind: "improve", text: "한자 상세의 이전·다음 버튼에 학습 완료 표시가 붙어요." },
       { kind: "improve", text: "휴대폰에서도 한자 목록을 전체·미완료·학습 완료로 걸러 볼 수 있어요." },
       { kind: "improve", text: "한자 목록의 급수·라벨·학습 상태를 바꾼 뒤 뒤로 가기를 누르면 이전 설정으로 돌아가요." },
+      { kind: "improve", text: "한자 상세의 라벨 고르기가 팝업으로 떠서 열어도 보던 자리가 움직이지 않아요." },
     ],
   },
   {
