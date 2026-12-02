@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { useKanjiLabelStore } from "../stores/kanjiLabelStore";
@@ -7,7 +7,6 @@ import { useKanjiLearnedToggle } from "../hooks/useKanjiLearnedToggle";
 import type { JlptLevel } from "../types/jlpt";
 import {
   countByLabel,
-  FAVORITE_LABEL,
   KANJI_LABELS,
   labelName,
   labelStyle,
@@ -38,45 +37,24 @@ export function LabelMarks({ kanji }: { kanji: string }) {
   );
 }
 
-/** 한자 상세 머리의 ☆ — 가장 흔한 동작(즐겨찾기)을 한 번에. */
-export function FavoriteButton({ kanji }: { kanji: string }) {
-  const on = useKanjiLabelStore((s) => s.byKanji[kanji]?.includes(FAVORITE_LABEL) ?? false);
-  const full = useKanjiLabelStore((s) => (s.byKanji[kanji]?.length ?? 0) >= MAX_LABELS_PER_KANJI);
-  const toggle = useKanjiLabelStore((s) => s.toggle);
-  const name = useKanjiLabelStore((s) => labelName(FAVORITE_LABEL, s.names));
-  const blocked = !on && full;
-  return (
-    <button
-      onClick={() => toggle(kanji, FAVORITE_LABEL)}
-      disabled={blocked}
-      aria-pressed={on}
-      aria-label={on ? `${name}에서 빼기` : `${name}에 넣기`}
-      title={blocked ? `라벨은 ${MAX_LABELS_PER_KANJI}개까지 붙일 수 있어요` : undefined}
-      className={`h-8 w-8 rounded-full text-xl leading-none hover:bg-gray-100 disabled:opacity-30 ${
-        on ? "text-yellow-500" : "text-gray-300"
-      }`}
-    >
-      {on ? "★" : "☆"}
-    </button>
-  );
-}
+/** 한자 상세 옆 세로 줄의 동그란 버튼 모양 — ☆·복사가 같이 쓴다. */
+export const SIDE_BUTTON_CLASS =
+  "btn-press flex h-10 w-10 items-center justify-center rounded-full border-2 border-gray-100 bg-white leading-none shadow-sm hover:bg-gray-50 disabled:opacity-30";
 
 /**
- * 한자 상세의 라벨 줄 — 붙은 라벨 칩 + 「+ 라벨」(누르면 8개 고르기가 팝업으로 뜬다 — `AnchoredPopover`).
+ * 한자 상세의 ☆ — 누르면 8개 라벨 고르기가 팝업으로 뜬다(`AnchoredPopover`). 획순 옆 세로 줄에 있다 — 머리에 있을 땐
+ * 휴대폰에서 엄지가 너무 멀었다(사용자 요청). 예전엔 ☆(즐겨찾기 토글)와 🏷️(라벨 고르기)가 따로였는데, 즐겨찾기도
+ * 라벨 중 하나라 별 하나로 합쳤다(사용자 요청). 라벨이 하나라도 붙으면 ★로 찬다. 붙은 라벨은 왼쪽 줄이 보여준다.
  */
-export function KanjiLabelRow({
+export function LabelPickerButton({
   kanji,
-  onFilterLabel,
   onManageLabels,
 }: {
   kanji: string;
-  /** 칩을 누르면 그 라벨로 필터한 목록으로(한자 페이지에서만). 없으면 칩은 누를 수 없다. */
-  onFilterLabel?: (id: KanjiLabelId) => void;
   /** 「이름 바꾸기」(한자 페이지에서만) */
   onManageLabels?: () => void;
 }) {
   const ids = useKanjiLabelStore((s) => s.byKanji[kanji]) ?? EMPTY;
-  const names = useKanjiLabelStore((s) => s.names);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const full = ids.length >= MAX_LABELS_PER_KANJI;
   const close = useCallback(() => setAnchor(null), []);
@@ -89,41 +67,17 @@ export function KanjiLabelRow({
   }
 
   return (
-    <div className="mt-3">
-      <div className="flex flex-wrap items-center gap-1.5">
-        {ids.map((id) => {
-          const style = labelStyle(id);
-          const content = (
-            <>
-              <span className={style.text}>{style.shape}</span>
-              {labelName(id, names)}
-            </>
-          );
-          const className = `flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs text-gray-600 ${style.chip}`;
-          return onFilterLabel ? (
-            <button
-              key={id}
-              onClick={() => onFilterLabel(id)}
-              className={`btn-press ${className}`}
-              aria-label={`${labelName(id, names)} 라벨이 붙은 한자 보기`}
-            >
-              {content}
-            </button>
-          ) : (
-            <span key={id} className={className}>
-              {content}
-            </span>
-          );
-        })}
-        <button
-          onClick={(e) => setAnchor(anchor ? null : e.currentTarget.getBoundingClientRect())}
-          aria-expanded={anchor !== null}
-          aria-haspopup="dialog"
-          className="rounded-full border border-dashed border-gray-300 px-2.5 py-0.5 text-xs text-gray-500 hover:bg-gray-50"
-        >
-          {ids.length ? "+ 라벨" : "+ 라벨 붙이기"}
-        </button>
-      </div>
+    <>
+      <button
+        onClick={(e) => setAnchor(anchor ? null : e.currentTarget.getBoundingClientRect())}
+        aria-expanded={anchor !== null}
+        aria-haspopup="dialog"
+        aria-label={`즐겨찾기·라벨${ids.length ? ` (${ids.length}개 붙음)` : ""}`}
+        title="즐겨찾기·라벨"
+        className={`${SIDE_BUTTON_CLASS} text-xl ${ids.length ? "text-yellow-500" : "text-gray-300"}`}
+      >
+        {ids.length ? "★" : "☆"}
+      </button>
 
       <AnchoredPopover anchor={anchor} onClose={close} label={`${kanji} 라벨`} className="w-72">
         <LabelGrid kanji={kanji} ids={ids} />
@@ -144,6 +98,95 @@ export function KanjiLabelRow({
             </button>
           )}
         </div>
+      </AnchoredPopover>
+    </>
+  );
+}
+
+/**
+ * 한자 상세에 붙은 라벨 — 획순 칸 **왼쪽 세로 줄**(오른쪽 ☆·🏷️·📋 줄과 대칭, 사용자 요청). 작은 색 동그라미 +
+ * 도형만 그리고 이름은 누르면 뜨는 메뉴 머리에 있다. 없으면 아무것도 안 그린다.
+ * 누르면 바로 필터하지 않고 **「이 라벨 한자 보기 / 라벨 떼기」 메뉴**를 띄운다(사용자 요청) — 보기는 한자 페이지에서만.
+ */
+export function KanjiLabelColumn({
+  kanji,
+  onFilterLabel,
+  className = "",
+  style,
+}: {
+  kanji: string;
+  onFilterLabel?: (id: KanjiLabelId) => void;
+  className?: string;
+  style?: CSSProperties;
+}) {
+  const ids = useKanjiLabelStore((s) => s.byKanji[kanji]) ?? EMPTY;
+  const names = useKanjiLabelStore((s) => s.names);
+  const toggle = useKanjiLabelStore((s) => s.toggle);
+  const [menu, setMenu] = useState<{ id: KanjiLabelId; anchor: DOMRect } | null>(null);
+  const close = useCallback(() => setMenu(null), []);
+
+  // 옆 글자로 넘기면 닫는다.
+  const [lastKanji, setLastKanji] = useState(kanji);
+  if (kanji !== lastKanji) {
+    setLastKanji(kanji);
+    setMenu(null);
+  }
+
+  if (ids.length === 0) return null;
+  const menuStyle = menu && labelStyle(menu.id);
+  const menuName = menu && labelName(menu.id, names);
+  const item = "flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm hover:bg-gray-50";
+
+  return (
+    <div className={`flex flex-col items-center gap-1.5 ${className}`} style={style}>
+      {ids.map((id) => {
+        const style = labelStyle(id);
+        const name = labelName(id, names);
+        const open = menu?.id === id;
+        return (
+          <button
+            key={id}
+            onClick={(e) => setMenu(open ? null : { id, anchor: e.currentTarget.getBoundingClientRect() })}
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            title={name}
+            aria-label={`${name} 라벨`}
+            className={`btn-press flex h-7 w-7 items-center justify-center rounded-full border text-xs leading-none ${style.chip} ${style.text}`}
+          >
+            {style.shape}
+          </button>
+        );
+      })}
+
+      <AnchoredPopover anchor={menu?.anchor ?? null} onClose={close} label={`${menuName} 라벨`} className="w-48">
+        {menu && menuStyle && (
+          <>
+            <p className="flex items-center gap-1.5 px-3 pt-1 pb-1.5 text-xs text-gray-400">
+              <span className={`text-sm ${menuStyle.text}`}>{menuStyle.shape}</span>
+              <span className="min-w-0 truncate">{menuName}</span>
+            </p>
+            {onFilterLabel && (
+              <button
+                onClick={() => {
+                  close();
+                  onFilterLabel(menu.id);
+                }}
+                className={`${item} text-gray-700`}
+              >
+                🔍 이 라벨 한자 보기
+              </button>
+            )}
+            <button
+              onClick={() => {
+                close();
+                toggle(kanji, menu.id);
+              }}
+              className={`${item} text-danger`}
+            >
+              ✕ 라벨 떼기
+            </button>
+          </>
+        )}
       </AnchoredPopover>
     </div>
   );
@@ -203,7 +246,7 @@ export function KanjiLabelFilterBar({
       <span className="shrink-0 text-xs text-gray-400">라벨</span>
       {used.length === 0 ? (
         <p className="min-w-0 flex-1 truncate text-xs text-gray-400">
-          한자 상세의 ☆로 {labelName(FAVORITE_LABEL, names)}한 한자가 여기 모여요
+          한자 상세의 ☆로 라벨을 붙인 한자가 여기 모여요
         </p>
       ) : (
         <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto py-0.5">

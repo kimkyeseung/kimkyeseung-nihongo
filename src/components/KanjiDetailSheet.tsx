@@ -7,7 +7,8 @@ import SegmentedTabs from "./SegmentedTabs";
 import LoadingMascot from "./LoadingMascot";
 import KanjiRelations from "./KanjiRelations";
 import RadicalDetail from "./RadicalDetail";
-import { FavoriteButton, KanjiLabelRow } from "./KanjiLabels";
+import { KanjiLabelColumn, LabelPickerButton, SIDE_BUTTON_CLASS } from "./KanjiLabels";
+import { copyToClipboard } from "../lib/clipboard";
 import type { KanjiLabelId } from "../lib/kanjiLabels";
 import { findWordsContainingKanji, displayMeaning } from "../lib/dictionary";
 import { getKanjiEntry, getKoreanReadingForWord } from "../lib/kanji";
@@ -18,6 +19,9 @@ import { useScrollLock } from "../hooks/useScrollLock";
 import { useKanjiLearnedToggle } from "../hooks/useKanjiLearnedToggle";
 
 import { swipeDirection } from "../lib/swipe";
+
+/** 따라 쓰기 칸 크기 — 옆 버튼 줄을 그 칸의 세로 가운데에 맞추려고 여기서 정해 넘긴다. */
+const WRITING_PAD_SIZE = 240;
 
 /** 한자 목록에서 열었을 때만 준다 — 다른 화면(단어 칩·문장 속 한자)에서는 옆 글자라는 게 없다. */
 export type KanjiSheetNav = {
@@ -231,6 +235,8 @@ export function KanjiDetail({
   const learnedList = useKanjiProgressStore((s) => s.learned);
   const examples = findWordsContainingKanji(entry.kanji);
   const swipe = swipeable && nav;
+  // 옆 버튼 줄은 획순(또는 따라 쓰기) 칸의 세로 가운데에 맞춘다 — 칸 아래 「다시보기」 줄까지 합친 높이의 가운데가 아니다.
+  const sideTop = (view === "write" ? WRITING_PAD_SIZE : strokeSize) / 2;
 
   return (
     <div
@@ -244,10 +250,7 @@ export function KanjiDetail({
       style={swipe ? { touchAction: "pan-y" } : undefined}
     >
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1">
-          <span className="rounded-full bg-primary/10 px-3 py-1 text-sm text-primary">{entry.jlptLevel}</span>
-          <FavoriteButton kanji={entry.kanji} />
-        </div>
+        <span className="rounded-full bg-primary/10 px-3 py-1 text-sm text-primary">{entry.jlptLevel}</span>
         {nav && (
           <div className="flex items-center gap-1 text-sm text-gray-400">
             <button
@@ -287,12 +290,6 @@ export function KanjiDetail({
         animate={{ x: 0, opacity: 1 }}
         transition={{ duration: 0.18 }}
       >
-        <KanjiLabelRow
-          kanji={entry.kanji}
-          onFilterLabel={labelActions?.onFilterLabel}
-          onManageLabels={labelActions?.onManageLabels}
-        />
-
         <SegmentedTabs
           className="mt-3"
           fill
@@ -304,24 +301,39 @@ export function KanjiDetail({
           onChange={setView}
         />
 
-        <div className="mt-3 flex justify-center" data-no-swipe={view === "write" ? "" : undefined}>
-          <Suspense
-            fallback={
-              <div
-                className="flex items-center justify-center rounded-2xl bg-gray-50"
-                style={{ width: strokeSize, height: strokeSize }}
-              >
-                <LoadingMascot />
-              </div>
-            }
-          >
-            {view === "write" ? (
-              // 글자가 바뀌면 처음부터 — 앞 글자의 획 진행이 남으면 안 된다.
-              <KanjiWritingPad key={entry.kanji} kanji={entry.kanji} />
-            ) : (
-              <KanjiStrokeOrder kanji={entry.kanji} size={strokeSize} />
-            )}
-          </Suspense>
+        <div className="relative mt-3 flex justify-center">
+          {/* 붙은 라벨은 왼쪽 세로 줄 — 오른쪽 줄과 대칭. */}
+          <KanjiLabelColumn
+            kanji={entry.kanji}
+            onFilterLabel={labelActions?.onFilterLabel}
+            className="absolute left-1.5 z-10 -translate-y-1/2"
+            style={{ top: sideTop }}
+          />
+          {/* ☆(즐겨찾기·라벨)·복사는 획순 오른쪽 세로 줄에, 획순 칸과 세로 가운데를 맞춘다 — 머리에
+              있으면 휴대폰에서 엄지가 너무 멀었다(사용자 요청). 글자 칸은 가운데 그대로고 따라 쓰기 칸 240px도 375px에서 안 겹친다. */}
+          <div className="absolute right-0 z-10 flex -translate-y-1/2 flex-col gap-2" style={{ top: sideTop }}>
+            <LabelPickerButton kanji={entry.kanji} onManageLabels={labelActions?.onManageLabels} />
+            <CopyKanjiButton kanji={entry.kanji} />
+          </div>
+          <div data-no-swipe={view === "write" ? "" : undefined}>
+            <Suspense
+              fallback={
+                <div
+                  className="flex items-center justify-center rounded-2xl bg-gray-50"
+                  style={{ width: strokeSize, height: strokeSize }}
+                >
+                  <LoadingMascot />
+                </div>
+              }
+            >
+              {view === "write" ? (
+                // 글자가 바뀌면 처음부터 — 앞 글자의 획 진행이 남으면 안 된다.
+                <KanjiWritingPad key={entry.kanji} kanji={entry.kanji} size={WRITING_PAD_SIZE} />
+              ) : (
+                <KanjiStrokeOrder kanji={entry.kanji} size={strokeSize} />
+              )}
+            </Suspense>
+          </div>
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
@@ -442,6 +454,33 @@ export function KanjiDetail({
         )}
       </motion.div>
     </div>
+  );
+}
+
+/** 이 한자를 클립보드로 — 성공하면 잠깐 ✓. 실패하면(권한·구형 브라우저) ✕로 알린다 — "복사했어요"인 척하지 않는다. */
+function CopyKanjiButton({ kanji }: { kanji: string }) {
+  const [state, setState] = useState<{ kanji: string; ok: boolean } | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  // 옆 글자로 넘기면 앞 글자의 ✓는 지운다.
+  const shown = state?.kanji === kanji ? state : null;
+
+  async function copy() {
+    const ok = await copyToClipboard(kanji);
+    setState({ kanji, ok });
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setState(null), 1500);
+  }
+
+  return (
+    <button
+      onClick={copy}
+      aria-label={shown ? (shown.ok ? "복사했어요" : "복사하지 못했어요") : `${kanji} 복사`}
+      title="복사"
+      className={`${SIDE_BUTTON_CLASS} text-base ${shown ? (shown.ok ? "text-primary" : "text-danger") : "text-gray-500"}`}
+    >
+      {shown ? (shown.ok ? "✓" : "✕") : "📋"}
+    </button>
   );
 }
 
