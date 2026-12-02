@@ -10,6 +10,12 @@ export type ChangelogDay = { date: string; items: ChangeItem[] };
 
 export const CHANGELOG: ChangelogDay[] = [
   {
+    date: "2026-12-02",
+    items: [
+      { kind: "improve", text: "휴대폰에서 한자 상세를 옆으로 밀어 넘기기가 더 잘 돼요 — 비스듬히 밀거나 짧게 튕겨도 넘어가요." },
+    ],
+  },
+  {
     date: "2026-12-01",
     items: [
       { kind: "new", text: "한자에 색·도형 라벨을 붙일 수 있어요 — ☆ 한 번이면 즐겨찾기, 8가지 라벨에 이름도 정할 수 있어요." },

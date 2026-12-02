@@ -129,6 +129,7 @@ WebGPU에서 돌리는 Gemma 4. Chrome 전용 앱이 아니다("AI 안내 흐름
     라벨을 뗀 순간 엉뚱한 글자로 튀어도 화면은 그럴듯하다. 백업 파일의 라벨도 여기서 거른다.
     한자 페이지 필터의 주소(`kanjiViewParams`)도 같은 성격이다 — 기본값을 잘못 읽으면 뒤로가기가 이전 필터가 아니라
     저장값으로 돌아간다.
+    한자 상세의 좌우 넘기기 판정(`swipe`의 `swipeDirection`)도 — 빡빡하면 "안 넘어간다", 느슨하면 세로 스크롤이 글자를 넘긴다.
 
   - 처음 온 사람 판단(`onboarding`의 `shouldOfferTour`/`isNewTeacherLearner`) — 틀리면 몇 달 쓴 사람이
     업데이트 뒤에 튜토리얼에 막히거나, 진단까지 끝낸 사람이 "처음 오셨군요"를 듣는다.
@@ -1966,7 +1967,7 @@ index.html의 viewport에 `interactive-widget=resizes-content`도 넣었다(Andr
   속 한자에서 연 시트엔 옆 글자가 없다).
   - **상세 맨 아래(학습 완료 버튼 밑)에도 이전·다음 한자 버튼이 한 줄로 있다**(사용자 요청 — 끝까지 읽은 자리에서 위의 ‹ ›까지
     올라가지 않게). 옆 글자와 한국 한자음을 보여주고, 누르면 같은 넘김(replace) + 시트를 맨 위로 올린다. `nav.prev`/`nav.next`.
-  - 스와이프는 패널의 pointerdown/up 거리로 잰다(가로 60px 이상 + 세로의 두 배) + `touch-action: pan-y`.
+  - 스와이프는 `swipeDirection`(`lib/swipe.ts`, 테스트 있음)이 판정한다 — 가로 40px 이상(빠르게 튕기면 24px) + 세로의 1.2배. 예전 60px·2배는 "잘 안 넘어간다"는 보고를 받았다. **손가락은 touch 이벤트로 잰다** — 비스듬히 밀면 브라우저가 세로 스크롤을 시작하며 pointercancel을 보내 pointerup이 안 왔다(touchend는 온다). 마우스·펜만 pointer로 잰다. `touch-action: pan-y`는 그대로.
     **따라 쓰기 칸(`data-no-swipe`)에서 시작한 제스처는 넘김이 아니다** — 가로획이 곧 가로 스와이프다.
   - 활용 단어로 갈 때는 시트를 닫지 않는다(`onLeave` 무시). 닫기의 `navigate(-1)`과 단어 상세 push가
     겹치면 뒤로가기가 나중에 처리되어 엉뚱한 곳에 떨어진다. 대신 단어 상세에서 뒤로가기로 시트에 돌아온다.

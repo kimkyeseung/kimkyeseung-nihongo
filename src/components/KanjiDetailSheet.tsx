@@ -17,8 +17,7 @@ import type { KanjiEntry } from "../types/kanji";
 import { useScrollLock } from "../hooks/useScrollLock";
 import { useKanjiLearnedToggle } from "../hooks/useKanjiLearnedToggle";
 
-/** 이 거리(px) 이상 가로로, 세로보다 두 배 넘게 움직여야 넘긴다 — 세로 스크롤을 넘김으로 읽지 않게. */
-const SWIPE_MIN_DX = 60;
+import { swipeDirection } from "../lib/swipe";
 
 /** 한자 목록에서 열었을 때만 준다 — 다른 화면(단어 칩·문장 속 한자)에서는 옆 글자라는 게 없다. */
 export type KanjiSheetNav = {
@@ -152,7 +151,7 @@ export function KanjiDetail({
   // 넘긴 방향(들어오는 글자가 어느 쪽에서 미끄러져 오는지). 1 = 다음, -1 = 이전.
   // 시트가 닫히면 이 컴포넌트째 언마운트되므로, 다음에 목록에서 연 글자는 옆에서 미끄러져 오지 않는다.
   const [direction, setDirection] = useState(0);
-  const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  const swipeStart = useRef<{ x: number; y: number; t: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
   const goPrev = nav?.onPrev
@@ -188,22 +187,42 @@ export function KanjiDetail({
     return () => window.removeEventListener("keydown", onKey);
   }, [onPrev, onNext, onClose]);
 
-  function handlePointerDown(e: React.PointerEvent) {
+  // 손가락은 pointer가 아니라 **touch 이벤트**로 잰다 (잘 안 넘어간다는 보고). 비스듬히 밀어 세로 성분이 조금만 있어도
+  // 브라우저가 스크롤을 시작하며 pointercancel을 보내, pointerup이 아예 안 와서 넘김을 놓쳤다. touchend는 스크롤이
+  // 시작돼도 온다. 마우스·펜은 pointer로 잰다(touch에서 오는 pointer는 건너뛴다 — 둘 다 받으면 두 칸 넘어간다).
+  function swipeBegin(target: EventTarget, x: number, y: number) {
     // 따라 쓰기 칸에서 긋는 획은 넘김이 아니다.
-    const fromPad = (e.target as Element).closest("[data-no-swipe]");
-    swipeStart.current = fromPad ? null : { x: e.clientX, y: e.clientY };
+    const fromPad = (target as Element).closest("[data-no-swipe]");
+    swipeStart.current = fromPad ? null : { x, y, t: performance.now() };
   }
 
-  function handlePointerUp(e: React.PointerEvent) {
+  function swipeEnd(x: number, y: number) {
     const start = swipeStart.current;
     swipeStart.current = null;
     if (!start) return;
-    const dx = e.clientX - start.x;
-    const dy = e.clientY - start.y;
-    if (Math.abs(dx) < SWIPE_MIN_DX || Math.abs(dx) < Math.abs(dy) * 2) return;
+    const dir = swipeDirection(x - start.x, y - start.y, performance.now() - start.t);
     // 손가락을 왼쪽으로 밀면 다음 글자(책장을 넘기는 방향).
-    if (dx < 0) goNext?.();
-    else goPrev?.();
+    if (dir === 1) goNext?.();
+    else if (dir === -1) goPrev?.();
+  }
+
+  function handlePointerDown(e: React.PointerEvent) {
+    if (e.pointerType !== "touch") swipeBegin(e.target, e.clientX, e.clientY);
+  }
+  function handlePointerUp(e: React.PointerEvent) {
+    if (e.pointerType !== "touch") swipeEnd(e.clientX, e.clientY);
+  }
+  function handleTouchStart(e: React.TouchEvent) {
+    // 두 손가락(확대)은 넘김이 아니다.
+    if (e.touches.length !== 1) {
+      swipeStart.current = null;
+      return;
+    }
+    swipeBegin(e.target, e.touches[0].clientX, e.touches[0].clientY);
+  }
+  function handleTouchEnd(e: React.TouchEvent) {
+    const t = e.changedTouches[0];
+    if (t) swipeEnd(t.clientX, t.clientY);
   }
 
   const wordLink = useWordLink();
@@ -218,8 +237,10 @@ export function KanjiDetail({
       ref={rootRef}
       onPointerDown={swipe ? handlePointerDown : undefined}
       onPointerUp={swipe ? handlePointerUp : undefined}
-      onPointerCancel={() => (swipeStart.current = null)}
-      // 가로 제스처를 브라우저가 가져가면(pointercancel) 넘김을 알 수 없다 — 세로 스크롤만 맡긴다.
+      onTouchStart={swipe ? handleTouchStart : undefined}
+      onTouchEnd={swipe ? handleTouchEnd : undefined}
+      onTouchCancel={() => (swipeStart.current = null)}
+      // 가로 제스처는 브라우저가 가져가지 않게(뒤로 가기 제스처·가로 스크롤) — 세로 스크롤만 맡긴다.
       style={swipe ? { touchAction: "pan-y" } : undefined}
     >
       <div className="flex items-center justify-between">
