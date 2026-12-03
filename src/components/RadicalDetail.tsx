@@ -2,7 +2,7 @@ import { getKanjiEntry } from "../lib/kanji";
 import { RADICAL_POSITION_LABEL, useKanjiStructureData } from "../lib/kanjiRelations";
 import { useKanjiProgressStore } from "../stores/kanjiProgressStore";
 import { JLPT_LEVELS } from "../types/jlpt";
-import { CharChip } from "./KanjiRelations";
+import { CharChip } from "./CharChip";
 
 /**
  * 부수 상세 — 亻·氵·艹·⻌처럼 앱 한자 목록에는 없지만 한자의 부수로 쓰이는 모양(사용자 요청).
