@@ -344,8 +344,11 @@ function KanjiPage() {
           {isWide && (
             <>
               {labelBar}
-              <div className="mt-3 flex items-center gap-3">
-                {statusTabs("flex-1")}
+              {/* 넓은 화면이라도 lg 초입(1024px)에는 격자 칸이 330px 남짓이라, 테스트 버튼과 한 줄이면 세 칸이
+                  150px로 눌려 글자가 세로로 접혔다(실제로 그랬다). 탭에 최소 폭을 주고 자리가 모자라면 버튼이
+                  아래 줄로 내려간다. */}
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                {statusTabs("min-w-72 flex-1")}
                 {quizButton("shrink-0 px-5 py-2 text-sm")}
               </div>
               <div className="mt-3 flex items-center gap-3">
