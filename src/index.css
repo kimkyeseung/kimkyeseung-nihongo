@@ -3,13 +3,16 @@
 @theme {
   /* 디자인 가이드 컬러 팔레트 (japanese_app_prompt_1.md 참고) */
   --color-primary: #58cc02;
+  /* 눌리는 버튼의 아래 그림자. 강조색은 설정에서 바꾼다(applyLook.ts가 <html>에 덮어쓴다). */
+  --color-primary-dark: #3d9401;
   --color-info: #1cb0f6;
   --color-warning: #ffc800;
   --color-accent: #ff9600;
   --color-danger: #ff4b4b;
 
-  --font-sans: "Jua", system-ui, sans-serif;
-  --font-ja: "Kosugi Maru", system-ui, sans-serif;
+  /* 글꼴 이름은 설정에서 바꾼다 — 아래 :root의 --font-ko-family / --font-ja-family(applyLook.ts). */
+  --font-sans: var(--font-ko-family), system-ui, sans-serif;
+  --font-ja: var(--font-ja-family), system-ui, sans-serif;
   /*
    * 한국어와 일본어가 한 줄에 섞이는 자리(입력창 등)에 쓴다 — 한글·영문은 Jua로,
    * Jua에 없는 가나·한자는 Kosugi Maru로 떨어진다.
@@ -19,7 +22,7 @@
    * lang이 붙었다 떨어지므로(useScriptInput) 같은 18px 글자의 폭이 109px ↔ 125px로 널뛰었다.
    * 여기서 Kosugi Maru를 명시하면 lang과 무관하게 항상 같은 폰트로 그려진다.
    */
-  --font-mixed: "Jua", "Kosugi Maru", system-ui, sans-serif;
+  --font-mixed: var(--font-ko-family), var(--font-ja-family), system-ui, sans-serif;
 
   --animate-pop: pop 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
   --animate-shake: shake 0.4s ease-in-out;
@@ -64,6 +67,9 @@
  * 레이어 밖에 둬서 Tailwind의 `@layer theme` 기본값을 이긴다.
  */
 :root {
+  /* 기본 글꼴. 설정에서 고르면 applyLook.ts가 <html> 인라인 스타일로 덮는다. */
+  --font-ko-family: "Jua";
+  --font-ja-family: "Kosugi Maru";
   color-scheme: light;
 }
 :root[data-theme="dark"] {

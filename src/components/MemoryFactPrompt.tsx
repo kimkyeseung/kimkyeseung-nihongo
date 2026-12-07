@@ -43,7 +43,7 @@ function MemoryFactPrompt() {
               <button
                 onClick={() => confirmFact(fact.id)}
                 className="btn-press shrink-0 rounded-xl bg-primary px-3 py-1.5 text-xs font-bold text-white"
-                style={{ ["--btn-shadow" as string]: "#3d9401" }}
+                style={{ ["--btn-shadow" as string]: "var(--color-primary-dark)" }}
               >
                 기억하기
               </button>

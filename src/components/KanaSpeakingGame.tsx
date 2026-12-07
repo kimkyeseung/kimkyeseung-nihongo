@@ -608,7 +608,7 @@ function GameContent({
                 onClick={() => void startGame()}
                 disabled={total === 0}
                 className="btn-press mt-5 w-full rounded-2xl bg-primary py-3 font-bold text-white disabled:opacity-40"
-                style={{ "--btn-shadow": "#3d9401" } as React.CSSProperties}
+                style={{ "--btn-shadow": "var(--color-primary-dark)" } as React.CSSProperties}
               >
                 시작하기
               </button>
@@ -630,7 +630,7 @@ function GameContent({
             <button
               onClick={() => void (phonemeModelRef.current && captureRef.current ? startRound(index) : index === 0 ? startGame() : startRound(index))}
               className="btn-press mt-5 w-full rounded-2xl bg-primary py-3 font-bold text-white"
-              style={{ "--btn-shadow": "#3d9401" } as React.CSSProperties}
+              style={{ "--btn-shadow": "var(--color-primary-dark)" } as React.CSSProperties}
             >
               다시 시도
             </button>
@@ -727,7 +727,7 @@ function GameContent({
                         <button
                           onClick={() => goNext(index)}
                           className="btn-press flex-1 rounded-2xl bg-primary py-3 font-bold text-white"
-                          style={{ "--btn-shadow": "#3d9401" } as React.CSSProperties}
+                          style={{ "--btn-shadow": "var(--color-primary-dark)" } as React.CSSProperties}
                         >
                           {index + 1 >= total ? "결과 보기" : "다음 ▶"}
                         </button>
@@ -770,7 +770,7 @@ function GameContent({
               <button
                 onClick={onRestart}
                 className="btn-press flex-1 rounded-2xl bg-primary py-3 font-bold text-white"
-                style={{ "--btn-shadow": "#3d9401" } as React.CSSProperties}
+                style={{ "--btn-shadow": "var(--color-primary-dark)" } as React.CSSProperties}
               >
                 다시 하기
               </button>

@@ -53,7 +53,7 @@ import type { EstimatedLevel, LevelTestSection, SectionResult } from "../types/l
 // 인사 화면이 사전을 기다리지 않는다(LevelTestReview 주석).
 const LevelTestReview = lazy(() => import("../components/LevelTestReview"));
 
-const PRIMARY_SHADOW = { ["--btn-shadow" as string]: "#3d9401" };
+const PRIMARY_SHADOW = { ["--btn-shadow" as string]: "var(--color-primary-dark)" };
 const PRIMARY_BUTTON = "btn-press w-full rounded-2xl bg-primary py-3 text-lg font-bold text-white disabled:opacity-40";
 
 const SECTION_GUIDE: Record<LevelTestSection, { emoji: string; text: string }> = {

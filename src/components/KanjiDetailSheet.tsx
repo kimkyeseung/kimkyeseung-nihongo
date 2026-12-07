@@ -399,7 +399,7 @@ export function KanjiDetail({
           }`}
           style={
             {
-              "--btn-shadow": isLearned ? "rgb(0 0 0 / 0.15)" : "#3d9401",
+              "--btn-shadow": isLearned ? "rgb(0 0 0 / 0.15)" : "var(--color-primary-dark)",
             } as React.CSSProperties
           }
         >

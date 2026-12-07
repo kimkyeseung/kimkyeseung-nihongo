@@ -706,7 +706,7 @@ function TeacherPage() {
                 aria-label="질문 보내기"
                 title="질문 보내기"
                 className="btn-press flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary text-white disabled:bg-gray-200"
-                style={{ ["--btn-shadow" as string]: "#3d9401" }}
+                style={{ ["--btn-shadow" as string]: "var(--color-primary-dark)" }}
               >
                 <PaperPlaneIcon />
               </button>

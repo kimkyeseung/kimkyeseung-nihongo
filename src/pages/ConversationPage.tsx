@@ -93,7 +93,7 @@ function ScenarioPicker({
         disabled={!scenario || !level}
         onClick={() => scenario && level && onStart(scenario, level)}
         className="btn-press mt-6 w-full rounded-2xl bg-primary py-3 font-bold text-white disabled:bg-gray-200"
-        style={{ "--btn-shadow": "#3d9401" } as React.CSSProperties}
+        style={{ "--btn-shadow": "var(--color-primary-dark)" } as React.CSSProperties}
       >
         회화 시작하기
       </button>

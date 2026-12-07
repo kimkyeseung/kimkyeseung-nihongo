@@ -41,7 +41,7 @@ function PwaUpdatePrompt() {
               type="button"
               onClick={() => updateServiceWorker(true)}
               className="btn-press rounded-full bg-primary px-3 py-1.5 text-sm font-bold text-white"
-              style={{ "--btn-shadow": "#3d9401" } as React.CSSProperties}
+              style={{ "--btn-shadow": "var(--color-primary-dark)" } as React.CSSProperties}
             >
               새로고침
             </button>

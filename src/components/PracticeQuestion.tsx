@@ -28,7 +28,7 @@ const KIND_HINT: Record<PracticeKind, string> = {
 };
 
 const PRIMARY_BUTTON = "btn-press w-full rounded-2xl bg-primary py-3 font-bold text-white disabled:bg-gray-200";
-const PRIMARY_SHADOW = { "--btn-shadow": "#3d9401" } as React.CSSProperties;
+const PRIMARY_SHADOW = { "--btn-shadow": "var(--color-primary-dark)" } as React.CSSProperties;
 
 export interface PracticeQuestionProps {
   problem: PracticeProblem;

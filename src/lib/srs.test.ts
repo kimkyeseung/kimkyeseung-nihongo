@@ -3,9 +3,13 @@ import {
   buildReviewQueue,
   createInitialSrs,
   formatDueIn,
+  isMature,
   nextDueAt,
+  nextMatureStreak,
   planReviewOutcome,
   reviewSrs,
+  shouldGraduate,
+  splitWordbook,
   type SrsState,
 } from "./srs";
 
@@ -108,5 +112,74 @@ describe("formatDueIn", () => {
 
   it("이미 지났으면 지금", () => {
     expect(formatDueIn(NOW - 1, NOW)).toBe("지금");
+  });
+});
+
+describe("외운 단어 · 졸업", () => {
+  // 실제 스와이프 순서대로 흘려 본다: 매번 "때가 된" 복습에서 알아요.
+  function knowInARow(times: number) {
+    let state = createInitialSrs();
+    let streak = 0;
+    const history: { mature: boolean; streak: number; graduate: boolean }[] = [];
+    for (let i = 0; i < times; i++) {
+      streak = nextMatureStreak(state, true, streak);
+      state = reviewSrs(state, true);
+      history.push({ mature: isMature(state), streak, graduate: shouldGraduate(streak) });
+    }
+    return history;
+  }
+
+  it("새 단어는 알아요 네 번째에 외운 단어가 되고, 그 뒤 두 번 더 알면 졸업한다", () => {
+    const h = knowInARow(6);
+    expect(h.map((x) => x.mature)).toEqual([false, false, false, true, true, true]);
+    // 외운 단어가 된 그 복습은 세지 않는다.
+    expect(h.map((x) => x.streak)).toEqual([0, 0, 0, 0, 1, 2]);
+    expect(h.map((x) => x.graduate)).toEqual([false, false, false, false, false, true]);
+  });
+
+  it("외운 단어에서 모르겠어요면 횟수가 0으로 돌아가고 외운 단어에서도 빠진다", () => {
+    const before = srs(NOW, { interval: 30 });
+    expect(nextMatureStreak(before, false, 1)).toBe(0);
+    expect(isMature(reviewSrs(before, false))).toBe(false);
+  });
+
+  it("아직 외운 단어가 아니면 알아요도 세지 않는다", () => {
+    expect(nextMatureStreak(srs(NOW, { interval: 20 }), true, 1)).toBe(0);
+  });
+
+  it("옛 저장값(횟수 없음·이상한 값)은 0부터 센다", () => {
+    const mature = srs(NOW, { interval: 30 });
+    expect(nextMatureStreak(mature, true, undefined as unknown as number)).toBe(1);
+    expect(nextMatureStreak(mature, true, Number.NaN)).toBe(1);
+  });
+
+  it("칸 나누기: 졸업이 간격보다 우선한다", () => {
+    const entries = [
+      { id: "a", srs: srs(NOW, { interval: 3 }) },
+      { id: "b", srs: srs(NOW, { interval: 21 }) },
+      { id: "c", srs: srs(NOW, { interval: 60 }), graduatedAt: NOW },
+      { id: "d", srs: srs(NOW, { interval: 2 }), graduatedAt: null },
+    ];
+    const { learning, mature, graduated } = splitWordbook(entries);
+    expect(learning.map((e) => e.id)).toEqual(["a", "d"]);
+    expect(mature.map((e) => e.id)).toEqual(["b"]);
+    expect(graduated.map((e) => e.id)).toEqual(["c"]);
+  });
+});
+
+describe("외운 단어 · 졸업 — 설정값", () => {
+  it("기준 간격을 바꾸면 외운 단어 판정도 바뀐다", () => {
+    const s = srs(NOW, { interval: 20 });
+    expect(isMature(s)).toBe(false);
+    expect(isMature(s, 14)).toBe(true);
+    expect(nextMatureStreak(s, true, 0, 14)).toBe(1);
+    expect(splitWordbook([{ srs: s }], 14).mature).toHaveLength(1);
+  });
+
+  it("졸업 횟수 0은 졸업하지 않는다", () => {
+    expect(shouldGraduate(0, 0)).toBe(false);
+    expect(shouldGraduate(99, 0)).toBe(false);
+    expect(shouldGraduate(1, 1)).toBe(true);
+    expect(shouldGraduate(2, 3)).toBe(false);
   });
 });

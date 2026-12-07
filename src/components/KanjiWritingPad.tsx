@@ -177,7 +177,7 @@ function KanjiWritingPad({ kanji, size = 240 }: { kanji: string; size?: number }
         {drawing && (
           <polyline
             points={toPolyline(drawing)}
-            stroke="#58cc02"
+            className="stroke-primary"
             strokeWidth={4}
             fill="none"
             strokeLinecap="round"

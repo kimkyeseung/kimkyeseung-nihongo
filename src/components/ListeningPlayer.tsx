@@ -50,7 +50,7 @@ function ListeningPlayer({ item, level }: { item: ListeningItem; level: JlptLeve
         disabled={playing || left === 0}
         aria-label={playing ? "듣는 중" : "대화 듣기"}
         className="btn-press flex h-20 w-20 items-center justify-center rounded-full bg-primary text-4xl text-white disabled:opacity-50"
-        style={{ ["--btn-shadow" as string]: "#3d9401" }}
+        style={{ ["--btn-shadow" as string]: "var(--color-primary-dark)" }}
       >
         {playing ? "🔊" : "▶"}
       </button>

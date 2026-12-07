@@ -134,6 +134,9 @@ WebGPU에서 돌리는 Gemma 4. Chrome 전용 앱이 아니다("AI 안내 흐름
   - 처음 온 사람 판단(`onboarding`의 `shouldOfferTour`/`isNewTeacherLearner`) — 틀리면 몇 달 쓴 사람이
     업데이트 뒤에 튜토리얼에 막히거나, 진단까지 끝낸 사람이 "처음 오셨군요"를 듣는다.
 
+  - 설정값 검사(`appSettings`의 `sanitizeSettings`/`resolveLook`) — 백업 파일에서 돌아오는 값이라, 새면 CSS 변수·글꼴 주소에
+    아무 문자열이 들어가거나 복습 기준이 0일이 되어 단어가 한꺼번에 졸업해도 화면은 조용하다.
+
   같은 성격의 코드를 만들면 여기에 테스트를 추가할 것.
   (`scriptPreference`, `kanjiQuiz`가 다음 후보다.)
 - React 컴포넌트 테스트는 아직 없다(jsdom·testing-library를 들이지 않았다).
@@ -183,8 +186,29 @@ WebGPU에서 돌리는 Gemma 4. Chrome 전용 앱이 아니다("AI 안내 흐름
 무채색은 **`white`·`gray-*`만** 쓸 것 — `slate`·`zinc`·`#e5e7eb` 같은 걸 쓰면 그 자리만 다크
 모드에서 흰 칸으로 남는다. SVG 회색도 `stroke="#..."` 대신 `className="stroke-gray-200"`으로.
 
+## 설정 (`/settings` — `SettingsPage` / `appSettings.ts` / `settingsStore`) 구현 노트
+- 화면 모드·**강조색(6가지)**·**한국어 글꼴(6)**·**일본어 글꼴(6)**·**단어장 복습 기준**(외운 단어 간격·졸업 횟수)을 고른다(사용자 요청).
+  **헤더 ⚙️ 아이콘이 이 페이지다**(예전 ⓘ 자리, 사용자 요청) — 위계는 **설정 → 정보(`/about`)·업데이트 내역·개인정보 처리방침**이고 그 줄들은
+  설정 맨 아래 「앱 정보」에 있다(/about의 "← 설정으로"가 되돌아온다). **학습 데이터 백업(`BackupCard`, `#backup`)도 여기다.** 단어장
+  「외운 단어」 칸의 "기준 바꾸기"로도 온다. 화면 모드·백업은 /about에서 이리 옮겼다.
+- **저장하는 건 프리셋 id뿐이다**(persist `app-settings`, **백업에 담는다**, merge가 `sanitizeSettings`로 다시 검사). hex·글꼴 이름을
+  저장하면 백업 파일의 아무 문자열이 CSS 변수·Google Fonts 주소에 들어간다. 숫자도 목록 밖 값(0일·-1번)은 기본값으로 읽는다.
+- **강조색은 `--color-primary`·`--color-primary-dark` 두 변수다.** `applyLook`이 `<html>` 인라인 스타일로 덮으면 `bg-primary`·
+  `bg-primary/10`·`text-primary` 전부가 따라온다(Tailwind v4가 변수를 읽는다). 눌리는 버튼 그림자는 예전에 `"#3d9401"`을 스무 곳에
+  박아 두었던 것을 `var(--color-primary-dark)`로 바꿨다 — **새 버튼에 hex를 박지 말 것**(그 버튼만 연두 그림자로 남는다). SVG 획은
+  속성(`stroke="#..."`)이 아니라 `className="stroke-primary"`로, canvas·JS 색이 필요하면 `currentPrimaryColor()`(confetti).
+  프리셋 색은 info·accent·danger·warning과 겹치지 않게 골랐다(테스트가 본다).
+- **글꼴은 `--font-ko-family`·`--font-ja-family`** 두 변수이고 `font-sans`·`font-ja`·`font-mixed`가 그걸 읽는다(index.css). 기본 글꼴
+  (Jua·Kosugi Maru)은 index.html이 늘 부르고, 다른 걸 고르면 `applyLook`이 그 글꼴만 Google Fonts로 부른다(`#app-font` 링크).
+  설정 페이지에 있는 동안만 미리보기로 12개 전부를 부른다. 외부 요청 대상(Google Fonts)은 그대로라 /privacy는 안 바꿨다.
+- **첫 페인트는 index.html 인라인 스크립트가 칠한다**(다크 모드와 같은 이유 — 안 그러면 분홍을 고른 사람에게 연두가 번쩍인다). 그
+  스크립트는 프리셋 표를 import할 수 없어서, `applyLook`이 계산을 끝낸 값을 **`app-look`**(localStorage, 백업에 안 담는다)에 적어 두고
+  스크립트는 칠하기만 한다 — hex·글꼴 이름·주소 모양을 한 번 더 확인한다. **`AppLook` 모양을 바꾸면 index.html도 고칠 것.** 적용은
+  App.tsx(대문도 덮어야 해서)이고, 백업에서 되돌린 뒤 새로고침하면 App이 다시 맞춘다(첫 화면만 옛 캐시일 수 있다).
+- 복습 기준을 바꾸면 다음 복습부터 적용된다. 이미 졸업한 단어는 "안 함"으로 바꿔도 졸업 칸에 남는다("다시 외우기"로 꺼낸다).
+
 ## 다크 모드 (`theme.ts` / `index.css`) 구현 노트
-- `/about`의 "화면 모드"에서 기기 설정 / 밝게 / 어둡게를 고른다(`useAppearance`, persist 키
+- `/settings`의 "화면 모드"에서(예전엔 /about에 있었다) 기기 설정 / 밝게 / 어둡게를 고른다(`useAppearance`, persist 키
   `appearance`). 적용은 `<html data-theme="dark|light">` 하나다.
 - **색은 컴포넌트마다 `dark:`를 붙이지 않고 `index.css`에서 `--color-white`·`--color-gray-*` 값을
   바꾼다.** Tailwind v4의 유틸리티가 전부 `var(--color-…)`를 읽기 때문에 가능하다. 앱이 쓰는 색이
@@ -225,7 +249,7 @@ src/components/    Layout(AnimatedOutlet로 페이지 전환, 상단바에 Gamif
                        SegmentedTabs(알약 세그먼트 탭 공용 — 오십음도·한자 급수·단어장 두 탭·
                          한자 상세의 획순/따라 쓰기·/about의 화면 모드) ·
                        SentencebookList(단어장의 문장 칸 목록) · SentenceReviewDeck(문장 칸 복습) ·
-                       BackupCard(/about의 학습 데이터 백업·되돌리기 — "백업" 절 참고) ·
+                       BackupCard(/settings의 학습 데이터 백업·되돌리기 — "백업" 절 참고) ·
                        ConjugationDrillSheet(단어장 동사로 푸는 활용 연습) ·
                        WeakReviewSheet(약한 한자·단어 모아 풀기 — 단어장에서 lazy로 연다) ·
                        KanjiChips(단어·검색어에 든 한자 칩 → KanjiDetailSheet — 단어 상세·사전 검색 결과) ·
@@ -261,12 +285,13 @@ src/pages/         스펙의 7개 페이지 전부 완료(오십음도·한자·
                      + HomePage(대문 `/`) + AboutPage(정보/출처) + PrivacyPage(`/privacy` 개인정보 처리방침 —
                        /about에서 링크) + ChangelogPage(`/changelog` 업데이트 내역 — 대문 푸터·/about 맨 아래 링크 + **lg 이상에서만** 헤더 📢(좁은 화면은
                        아이콘 둘 한계). 안 본 새 기능이 있으면 빨간 「N」(`useUnseenUpdate` / `lib/changelog.ts` — XP 0이면 안 띄우고,
-                       `new` 항목이 든 날만 세며, 그날부터 7일(`NEW_BADGE_DAYS`)이 지나면 안 봤어도 끈다), 좁은 화면은 ⓘ에 빨간 점. 본 날짜는 `changelog-seen`(백업에 안 담는다).
+                       `new` 항목이 든 날만 세며, 그날부터 7일(`NEW_BADGE_DAYS`)이 지나면 안 봤어도 끈다), 좁은 화면은 헤더 ⚙️에 빨간 점(설정의 「업데이트 내역」 줄에도 N). 본 날짜는 `changelog-seen`(백업에 안 담는다).
                        내용은 `src/data/changelog.ts`, **손으로 쓴 데이터** — 사용자 눈에 보이는 변화를 내보내면 맨 위에
                        하루치를 더할 것) + MemoryPage(`/memory` 선생님의
                        기억 — 확인/수정/삭제) + CurriculumPage(`/curriculum` 학습 로드맵) +
                        PromptApiDiagnosticsPage(`/diagnostics` 자가진단) +
-                       LevelTestPage(`/level` 레벨 진단 — "레벨 진단" 절)
+                       LevelTestPage(`/level` 레벨 진단 — "레벨 진단" 절) +
+                       SettingsPage(`/settings` 설정 — 화면 모드·강조색·글꼴·단어장 복습 기준, "설정" 절)
                        — 뒤 여섯은 하단 네비게이션 밖
 src/hooks/         AI: useAiModel(페이지가 쓰는 유일한 창구) · useLanguageModel(Prompt API) ·
                      useGemmaSession(Gemma 4) · useGemmaModel(모델 설치 상태 — 다운로드 자체는
@@ -341,7 +366,8 @@ src/lib/           정적 데이터 조회 헬퍼(kanji.ts, kanjivg.ts, dictiona
                      sentenceReview.test.ts · kanjiWriting.test.ts · kanjiRelations.test.ts(부수 포함) · studyCalendar.test.ts ·
                      teacherCommands.test.ts · unitCheck.test.ts · appViewport.test.ts ·
                      chatHistory.test.ts · teacherPrompts.test.ts · modelReadings.test.ts · japaneseVoices.test.ts ·
-                     levelTestBank.test.ts · levelTest/(adaptive·result·questions·run·history·comment).test.ts
+                     levelTestBank.test.ts · levelTest/(adaptive·result·questions·run·history·comment).test.ts ·
+                     appSettings.test.ts
 src/stores/        Zustand 스토어:
                      kanjiProgressStore·wordbookStore·sentencebookStore(단어장의 문장 칸)·
                      recentSearchesStore·gamificationStore·
@@ -374,7 +400,7 @@ scripts/data/      src/data/*.json을 만드는 다운로드·가공 스크립�
 하단 네비게이션 경로: `/gojuon` · `/dictionary` · `/kanji` ·
 `/wordbook` · `/conversation` · `/writing` · `/teacher`(7개). 스펙 문서(japanese_app_prompt_1.md)의
 페이지 구성은 전부 최소 기능으로 구현됨. 하단 네비 **밖**에 여섯 개가 더 있다: `/`(대문),
-`/about`(정보/출처, 헤더 ⓘ 아이콘), `/memory`(선생님의 기억, 헤더 🧠 아이콘),
+`/settings`(설정·백업, 헤더 ⚙️ 아이콘), `/about`(정보/출처 — 설정 안의 링크), `/memory`(선생님의 기억, 헤더 🧠 아이콘),
 `/curriculum`(학습 로드맵 — 헤더가 아니라 대문 카드와 `/memory`에서 링크),
 `/diagnostics`(자가진단, 미지원 안내에서 링크), `/level`(레벨 진단 — 대문 카드·`/curriculum`·
 선생님 `/level`에서 링크), 그리고 `/word/:id`(단어 상세 — "단어 상세 페이지" 절 참고).
@@ -409,7 +435,7 @@ scripts/data/      src/data/*.json을 만드는 다운로드·가공 스크립�
 ## 페이지를 새로 추가할 때 (한 곳에 모아둔 규칙)
 - **스펙에 없는 페이지는 하단 네비게이션에 넣지 않는다.** 네비는 이미 7칸이라 375px에서 한 칸이
   40px대까지 좁아져 있다(`Layout.tsx`의 계산 주석 참고). 대신 **헤더 아이콘**으로 노출한다 —
-  `/about`(ⓘ), `/memory`(🧠)가 그 예다. 예외는 `/teacher` 하나뿐이다(사용자 요청으로 네비에 넣었다).
+  `/settings`(⚙️), `/memory`(🧠)가 그 예다(`/about`은 예전 ⓘ였다가 설정 아래로 내려갔다). 예외는 `/teacher` 하나뿐이다(사용자 요청으로 네비에 넣었다).
 - **헤더 아이콘도 둘이 한계다.** 🗺️를 더했더니 375px에서 제목이 7px 모자라 잘렸고, XP 자릿수가
   늘면 더 밀린다(⭐ 213 → ⭐ 12,345). 셋째부터는 **다른 페이지에서 링크로** 잇는다 —
   `/curriculum`이 대문 카드와 `/memory`에서 가는 식이다.
@@ -441,12 +467,12 @@ scripts/data/      src/data/*.json을 만드는 다운로드·가공 스크립�
 - 헤드리스 Chromium에서는 **고치기 전에도** 뒤쪽이 움직이는 걸 재현하지 못했다(터치·휠 둘 다). 잠금이 켜지고
   위치가 유지되고 풀리는 것만 확인했다 — 실기기(Android Chrome)에서 볼 것.
 
-## 학습 데이터 백업 (`/about`의 `BackupCard` / `backup.ts`) 구현 노트
+## 학습 데이터 백업 (`/settings`의 `BackupCard` / `backup.ts`) 구현 노트
 - 서버가 없어서 단어장·스트릭(localStorage)과 기록·기억·선생님 대화(IndexedDB)가 **이
   브라우저에만** 있다. 브라우저 데이터를 지우거나 기기를 바꾸면 끝이고, Safari는 한동안 안
-  들른 사이트의 저장소를 비운다. 그래서 JSON 파일로 내려받고 되돌리는 카드를 `/about`에 뒀다
-  (출처 목록보다 위). `/memory`의 "전부 지우기" 옆에도 링크가 있다. 공부 기록이 없는 사람에게는 대문에도
-  "백업에서 되돌리기" 링크(`/about#backup`)가 뜬다 — 다른 브라우저에서 옮겨 오는 사람이 찾을 길이 없었다.
+  들른 사이트의 저장소를 비운다. 그래서 JSON 파일로 내려받고 되돌리는 카드를 설정에 뒀다
+  (`/settings` — 예전엔 /about의 출처 목록 위였다). `/memory`의 "전부 지우기" 옆에도 링크가 있다. 공부 기록이 없는 사람에게는 대문에도
+  "백업에서 되돌리기" 링크(`/settings#backup`)가 뜬다 — 다른 브라우저에서 옮겨 오는 사람이 찾을 길이 없었다.
 - 파일 모양: `{ format, version, exportedAt, local: {키: persist 원문}, memory: {events, facts,
   messages} | null }`. **`memory: null`은 "백업할 때 못 읽었다"**(사생활 보호 모드 등)라 빈
   배열과 다르다 — 되돌릴 때 지금 기록을 지우지 않는다.
@@ -835,6 +861,15 @@ scripts/data/      src/data/*.json을 만드는 다운로드·가공 스크립�
 - **넓은 화면(lg 이상)은 [왼쪽 도구 칸 | 복습·목록] 2단이다.** 왼쪽 붙박이 카드에 단어/문장·복습/목록 탭,
   후리가나, 그룹, 약한 것 모아 풀기·활용 연습을 모으고, 단어 목록은 **표**(단어·뜻·급수·다음 복습)로 그린다
   (`WordTable`). 좁은 화면의 순서·모양은 예전 그대로다.
+- **외운 단어·졸업**(사용자 요청 — "아무리 알아요를 해도 단어장이 줄지 않는다"): 간격이 21일 이상이면 목록의
+  「✓ 외운 단어」 칸(접힘)으로 간다 — **남은 날짜가 아니라 간격으로** 나눈다(남은 날짜면 복습 날이 다가올수록 위로 도로
+  올라온다). 외운 단어는 복습에는 계속 나오고, 외운 단어인 채로 때가 된 복습에서 **두 번 연달아** 알면(`matureReviews`,
+  `nextMatureStreak`) 졸업한다(`graduatedAt`) — 목록·복습·활용 연습·탭 개수에서 빠지고 「🎓 졸업한 단어」 칸에만 남는다.
+  **지우지 않는다**: 뱃지(단어장 개수)가 되돌아가지 않고 "다시 외우기"(일정 처음부터)로 꺼낸다. 앞당겨 본 "알아요"는 SRS에
+  안 들어가므로 졸업 횟수에도 안 든다(하루에 두 번 넘겨 졸업시키지 못하게). 모르겠어요면 0으로. 기준은 `srs.ts`의
+  `MATURE_INTERVAL_DAYS`·`GRADUATION_REVIEWS`(기본값)이고 **실제 값은 설정**(`/settings` — 14·21·30·60일 / 안 함·1·2·3·5번)에서
+  온다: store는 `reviewRules()`로, 화면은 `useSettings`로 읽어 인자로 넘긴다. `srs.test.ts`가 고정한다(기본값이면 새 단어는
+  알아요 4번째에 외운 단어, 6번째에 졸업).
 - 끝낸 세션도 빈 큐로 store에 남아 있으므로, 새 세트는 **버튼(`begin`)으로만** 연다. 그때와
   실행 취소 때 `lastHandledRef`를 반드시 비울 것 — 같은 카드가 다시 큐 맨 앞에 오면 첫
   스와이프가 조용히 무시된다(예전 실행 취소에 실제로 이 버그가 있었다).

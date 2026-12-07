@@ -259,7 +259,7 @@ function WordSenses({ entry }: { entry: WordEntry }) {
                   onClick={() => generateForSense(senseIndex)}
                   disabled={isLoading}
                   className="btn-press mt-3 rounded-full bg-primary px-4 py-2 text-sm font-bold text-white disabled:bg-gray-200"
-                  style={{ "--btn-shadow": "#3d9401" } as React.CSSProperties}
+                  style={{ "--btn-shadow": "var(--color-primary-dark)" } as React.CSSProperties}
                 >
                   {senseExamples.length > 0
                     ? "✨ 예문 더 만들기"
@@ -392,7 +392,7 @@ export function WordDetail({ entry }: { entry: WordEntry }) {
             inWordbook ? "bg-gray-100 text-gray-400" : "bg-primary text-white"
           }`}
           style={
-            { "--btn-shadow": inWordbook ? "rgb(0 0 0 / 0.15)" : "#3d9401" } as React.CSSProperties
+            { "--btn-shadow": inWordbook ? "rgb(0 0 0 / 0.15)" : "var(--color-primary-dark)" } as React.CSSProperties
           }
         >
           {inWordbook ? "✓" : "🗂️"} 단어장

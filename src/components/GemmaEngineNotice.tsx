@@ -71,7 +71,7 @@ function GemmaEngineNotice({
               target="_blank"
               rel="noreferrer"
               className="btn-press rounded-2xl bg-primary px-4 py-2 font-bold text-white"
-              style={{ ["--btn-shadow" as string]: "#3d9401" }}
+              style={{ ["--btn-shadow" as string]: "var(--color-primary-dark)" }}
             >
               Chrome Canary 다운로드
             </a>

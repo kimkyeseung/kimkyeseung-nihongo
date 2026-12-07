@@ -22,6 +22,7 @@ const MemoryPage = lazy(() => import("./pages/MemoryPage"));
 const CurriculumPage = lazy(() => import("./pages/CurriculumPage"));
 const LevelTestPage = lazy(() => import("./pages/LevelTestPage"));
 const AboutPage = lazy(() => import("./pages/AboutPage"));
+const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const PrivacyPage = lazy(() => import("./pages/PrivacyPage"));
 const ChangelogPage = lazy(() => import("./pages/ChangelogPage"));
 const PromptApiDiagnosticsPage = lazy(() => import("./pages/PromptApiDiagnosticsPage"));
@@ -61,9 +62,10 @@ export const router = createBrowserRouter([
       // 레벨 진단. `/diagnostics`(Prompt API 자가진단)와 이름이 겹치지 않게 일부러 `/level`로 했다.
       { path: "level", element: <LevelTestPage /> },
       { path: "about", element: <AboutPage /> },
-      // 헤더 아이콘 자리는 이미 둘이라(ⓘ·🧠) /about 안에서 링크로 간다.
+      { path: "settings", element: <SettingsPage /> },
+      // 헤더 아이콘 자리는 이미 둘이라(⚙️·🧠) /about 안에서 링크로 간다.
       { path: "privacy", element: <PrivacyPage /> },
-      // 업데이트 내역 — 헤더 아이콘이 아니라 대문 푸터와 /about에서 링크로 간다.
+      // 업데이트 내역 — 좁은 화면은 헤더 아이콘이 아니라 대문 푸터·/settings·/about에서 링크로 간다(lg에선 헤더 📢).
       { path: "changelog", element: <ChangelogPage /> },
       { path: "diagnostics", element: <PromptApiDiagnosticsPage /> },
       { path: "lab/asr", element: <AsrLabPage /> },

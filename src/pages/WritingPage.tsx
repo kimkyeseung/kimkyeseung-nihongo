@@ -332,7 +332,7 @@ function WritingPage() {
               onClick={handleSubmit}
               disabled={!japaneseInput.value.trim() || isLoading}
               className="btn-press flex-1 rounded-2xl bg-primary py-3 font-bold text-white disabled:bg-gray-200"
-              style={{ "--btn-shadow": "#3d9401" } as React.CSSProperties}
+              style={{ "--btn-shadow": "var(--color-primary-dark)" } as React.CSSProperties}
             >
               {isLoading ? "첨삭 중..." : "첨삭받기"}
             </button>

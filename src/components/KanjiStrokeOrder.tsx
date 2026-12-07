@@ -28,7 +28,7 @@ function KanjiStrokeOrder({ kanji, size = 160 }: { kanji: string; size?: number 
             <path key={i} d={d} />
           ))}
         </g>
-        <g stroke="#58cc02" strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <g className="stroke-primary" strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round">
           {strokes.map((d, i) => (
             <motion.path
               key={i}

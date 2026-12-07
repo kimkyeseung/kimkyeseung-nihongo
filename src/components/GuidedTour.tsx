@@ -16,7 +16,7 @@ import { useGuidedTour } from "../stores/pageStateStore";
 
 const PRIMARY_BUTTON =
   "btn-press rounded-2xl bg-primary px-5 py-3 font-bold text-white";
-const PRIMARY_SHADOW = { "--btn-shadow": "#3d9401" } as CSSProperties;
+const PRIMARY_SHADOW = { "--btn-shadow": "var(--color-primary-dark)" } as CSSProperties;
 
 /**
  * 탭 하이라이트 자리. 하단 네비의 `data-tour`를 재서 그 위에 빈 칸을 올리고, 칸의 그림자로 나머지 화면을

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useConfettiStore } from "../stores/confettiStore";
+import { currentPrimaryColor } from "../lib/applyLook";
 
 interface Piece {
   id: number;
@@ -10,7 +11,8 @@ interface Piece {
   color: string;
 }
 
-const COLORS = ["#58CC02", "#1CB0F6", "#FFC800", "#FF9600", "#FF4B4B"];
+// 첫 칸은 강조색 — 설정에서 바꿀 수 있어 터뜨릴 때 CSS 변수에서 읽는다.
+const OTHER_COLORS = ["#1CB0F6", "#FFC800", "#FF9600", "#FF4B4B"];
 const PIECE_COUNT = 20;
 
 /** 화면 전체에 뿌려지는 confetti. Layout에 한 번만 마운트하고 useConfettiStore.celebrate()로 터뜨린다. */
@@ -20,12 +22,13 @@ function Confetti() {
 
   useEffect(() => {
     if (burst === 0) return;
+    const colors = [currentPrimaryColor(), ...OTHER_COLORS];
     const next = Array.from({ length: PIECE_COUNT }, (_, i) => ({
       id: burst * 1000 + i,
       x: (Math.random() - 0.5) * 320,
       y: 260 + Math.random() * 220,
       rotate: Math.random() * 360,
-      color: COLORS[i % COLORS.length],
+      color: colors[i % colors.length],
     }));
     setPieces(next);
     const t = setTimeout(() => setPieces([]), 1000);

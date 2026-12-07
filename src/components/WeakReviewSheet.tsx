@@ -19,7 +19,7 @@ import { recordStudyEvent } from "../stores/learnerMemoryStore";
 import type { KanjiEntry } from "../types/kanji";
 import { useScrollLock } from "../hooks/useScrollLock";
 
-const PRIMARY_SHADOW = { ["--btn-shadow" as string]: "#3d9401" };
+const PRIMARY_SHADOW = { ["--btn-shadow" as string]: "var(--color-primary-dark)" };
 
 function buildQuestions(targets: ReviewTargets): ReviewQuestion[] {
   const kanji = buildKanjiQuiz(

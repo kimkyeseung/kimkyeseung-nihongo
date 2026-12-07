@@ -162,7 +162,7 @@ function BackupCard() {
           onClick={handleExport}
           disabled={busy}
           className="btn-press flex-1 rounded-2xl bg-primary py-2.5 text-sm text-white disabled:opacity-50"
-          style={{ ["--btn-shadow" as string]: "#3d9401" }}
+          style={{ ["--btn-shadow" as string]: "var(--color-primary-dark)" }}
         >
           ⬇️ 백업 내려받기
         </button>

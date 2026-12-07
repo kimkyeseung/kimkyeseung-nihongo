@@ -90,7 +90,7 @@ function CapabilitySummary() {
         target="_blank"
         rel="noreferrer"
         className="btn-press mt-3 inline-block rounded-2xl bg-primary px-4 py-2 font-bold text-white"
-        style={{ ["--btn-shadow" as string]: "#3d9401" }}
+        style={{ ["--btn-shadow" as string]: "var(--color-primary-dark)" }}
       >
         Chrome Canary 다운로드
       </a>
@@ -173,7 +173,7 @@ function PromptApiDiagnosticsPage() {
             onClick={handleTrial}
             disabled={isTrialRunning}
             className="btn-press mt-3 rounded-2xl bg-primary px-4 py-2 text-sm font-bold text-white disabled:bg-gray-200"
-            style={{ "--btn-shadow": "#3d9401" } as React.CSSProperties}
+            style={{ "--btn-shadow": "var(--color-primary-dark)" } as React.CSSProperties}
           >
             {isTrialRunning ? "테스트 중..." : "지금 테스트하기"}
           </button>

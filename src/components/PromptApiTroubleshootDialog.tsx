@@ -48,7 +48,7 @@ function PromptApiTroubleshootDialog({
               to="/diagnostics"
               onClick={onClose}
               className="btn-press mt-4 block w-full rounded-2xl bg-primary py-3 text-center font-bold text-white"
-              style={{ "--btn-shadow": "#3d9401" } as React.CSSProperties}
+              style={{ "--btn-shadow": "var(--color-primary-dark)" } as React.CSSProperties}
             >
               🩺 자가진단 페이지로 이동
             </Link>

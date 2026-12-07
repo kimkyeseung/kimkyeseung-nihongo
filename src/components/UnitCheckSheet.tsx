@@ -27,7 +27,7 @@ import { recordStudyEvent } from "../stores/learnerMemoryStore";
 import { useTeacherChatStore } from "../stores/teacherChatStore";
 import type { CurriculumUnit } from "../types/curriculum";
 
-const PRIMARY_SHADOW = { ["--btn-shadow" as string]: "#3d9401" };
+const PRIMARY_SHADOW = { ["--btn-shadow" as string]: "var(--color-primary-dark)" };
 
 /** 문제마다 바로 보여주는 한 줄 해설(점검은 공부의 일부라 진단과 달리 바로 알려준다). */
 function Explanation({ q }: { q: UnitCheckQuestion }) {

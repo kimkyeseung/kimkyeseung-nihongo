@@ -105,7 +105,7 @@ function QuizContent({ pool, onClose }: { pool: KanjiEntry[]; onClose: () => voi
             <button
               onClick={onClose}
               className="btn-press mt-4 w-full rounded-2xl bg-primary py-3 font-bold text-white"
-              style={{ "--btn-shadow": "#3d9401" } as React.CSSProperties}
+              style={{ "--btn-shadow": "var(--color-primary-dark)" } as React.CSSProperties}
             >
               완료
             </button>
@@ -162,7 +162,7 @@ function QuizContent({ pool, onClose }: { pool: KanjiEntry[]; onClose: () => voi
                 <button
                   onClick={handleNext}
                   className="btn-press flex-1 rounded-2xl bg-primary py-3 font-bold text-white"
-                  style={{ "--btn-shadow": "#3d9401" } as React.CSSProperties}
+                  style={{ "--btn-shadow": "var(--color-primary-dark)" } as React.CSSProperties}
                 >
                   {index + 1 >= questions.length ? "결과 보기" : "다음 문제"}
                 </button>

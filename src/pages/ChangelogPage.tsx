@@ -40,8 +40,8 @@ function ChangelogPage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl p-4 sm:p-6">
-      <Link to="/about" className="text-info">
-        ← 정보로 돌아가기
+      <Link to="/settings" className="text-info">
+        ← 설정으로 돌아가기
       </Link>
 
       <h2 className="mt-4 text-xl text-primary">업데이트 내역</h2>

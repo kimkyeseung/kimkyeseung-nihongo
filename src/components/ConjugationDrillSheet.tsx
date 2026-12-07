@@ -12,7 +12,7 @@ import { useGamificationStore } from "../stores/gamificationStore";
 import type { WordEntry } from "../types/dictionary";
 import { useScrollLock } from "../hooks/useScrollLock";
 
-const PRIMARY_SHADOW = { ["--btn-shadow" as string]: "#3d9401" };
+const PRIMARY_SHADOW = { ["--btn-shadow" as string]: "var(--color-primary-dark)" };
 
 /**
  * 단어장 동사로 푸는 활용 연습(바텀시트). 정답은 규칙으로 계산하니 채점도 코드가 한다

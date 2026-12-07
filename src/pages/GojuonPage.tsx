@@ -80,7 +80,7 @@ function GojuonPage() {
     <button
       onClick={() => setGameSession((n) => (n ?? 0) + 1)}
       className="btn-press flex w-full items-center justify-center gap-2 rounded-2xl bg-primary py-3 font-bold text-white"
-      style={{ "--btn-shadow": "#3d9401" } as React.CSSProperties}
+      style={{ "--btn-shadow": "var(--color-primary-dark)" } as React.CSSProperties}
     >
       🎤 2초 발음 게임
     </button>

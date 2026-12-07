@@ -46,6 +46,9 @@ export const BACKUP_LOCAL_KEYS = [
   "wordbook-view",
   "writing-options",
   "input-script",
+  // 설정(강조색·글꼴·단어장 복습 기준). 사람을 따라가는 취향이라 담는다 — 화면 모드(`appearance`)는 기기마다라 뺀다.
+  // 되돌릴 때 settingsStore의 merge가 sanitizeSettings로 다시 검사한다.
+  "app-settings",
   // 레벨 진단 결과(최근 3번). 학습 이력이다. 되돌릴 때 levelTestStore의 merge가 모양을 다시 검사한다.
   "level-test",
 ] as const;

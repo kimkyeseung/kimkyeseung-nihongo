@@ -49,8 +49,8 @@ function PrivacyPage() {
         </p>
         <p>
           브라우저의 사이트 데이터를 지우면 함께 사라집니다. 지우기 전에{" "}
-          <Link to="/about" className="text-info hover:underline">
-            정보
+          <Link to="/settings#backup" className="text-info hover:underline">
+            설정
           </Link>
           화면의 "내 학습 데이터 백업"으로 파일을 받아 둘 수 있고, 선생님의 기억은{" "}
           <Link to="/memory" className="text-info hover:underline">

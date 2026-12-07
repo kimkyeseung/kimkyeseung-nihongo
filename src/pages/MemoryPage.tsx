@@ -118,7 +118,7 @@ function MemoryPage() {
                 <button
                   onClick={() => confirmFact(fact.id)}
                   className="btn-press shrink-0 rounded-xl bg-primary px-3 py-1.5 text-xs font-bold text-white"
-                  style={{ ["--btn-shadow" as string]: "#3d9401" }}
+                  style={{ ["--btn-shadow" as string]: "var(--color-primary-dark)" }}
                 >
                   기억하기
                 </button>
@@ -188,7 +188,7 @@ function MemoryPage() {
             onClick={handleAdd}
             disabled={!newText.trim()}
             className="btn-press shrink-0 rounded-2xl bg-primary px-3 py-2 text-sm font-bold text-white disabled:bg-gray-200"
-            style={{ ["--btn-shadow" as string]: "#3d9401" }}
+            style={{ ["--btn-shadow" as string]: "var(--color-primary-dark)" }}
           >
             추가
           </button>
@@ -252,7 +252,7 @@ function MemoryPage() {
         )}
         <p className="mt-2 text-xs text-gray-400">
           되돌릴 수 없어요. 단어장·스트릭 같은 다른 학습 데이터는 지워지지 않아요.{" "}
-          <Link to="/about" className="text-info">
+          <Link to="/settings#backup" className="text-info">
             지우기 전에 백업 내려받기 →
           </Link>
         </p>

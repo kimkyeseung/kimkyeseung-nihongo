@@ -7,7 +7,7 @@ import { buildLessonSteps, nextLessonStep, type LessonStep } from "../lib/lesson
 import { useCurriculumStore } from "../stores/curriculumStore";
 import { useGamificationStore } from "../stores/gamificationStore";
 
-const PRIMARY_SHADOW = { ["--btn-shadow" as string]: "#3d9401" };
+const PRIMARY_SHADOW = { ["--btn-shadow" as string]: "var(--color-primary-dark)" };
 
 /**
  * 선생님이 먼저 내놓는 "오늘의 수업". 예전엔 학습자가 먼저 물어야 수업이 시작돼서, 진도를 계산해 두고도 빈 화면에

@@ -415,7 +415,7 @@ function PracticeContent({ target, onClose }: { target: PracticeTarget; onClose:
             <button
               onClick={regenerate}
               className="btn-press mt-2 w-full rounded-2xl bg-primary py-3 font-bold text-white"
-              style={{ "--btn-shadow": "#3d9401" } as React.CSSProperties}
+              style={{ "--btn-shadow": "var(--color-primary-dark)" } as React.CSSProperties}
             >
               다시 만들기
             </button>
@@ -550,7 +550,7 @@ function ResultView({
         <button
           onClick={onClose}
           className="btn-press w-full rounded-2xl bg-primary py-3 font-bold text-white"
-          style={{ "--btn-shadow": "#3d9401" } as React.CSSProperties}
+          style={{ "--btn-shadow": "var(--color-primary-dark)" } as React.CSSProperties}
         >
           완료
         </button>

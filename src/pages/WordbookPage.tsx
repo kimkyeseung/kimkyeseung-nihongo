@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState }
 import { AnimatePresence } from "framer-motion";
 import { Link, useSearchParams } from "react-router-dom";
 import { useWordbookStore, type WordbookEntry } from "../stores/wordbookStore";
+import { useSettings } from "../stores/settingsStore";
 import { useSentencebookStore } from "../stores/sentencebookStore";
 import { useGamificationStore } from "../stores/gamificationStore";
 import { recordStudyEvent, useLearnerMemoryStore } from "../stores/learnerMemoryStore";
@@ -12,7 +13,16 @@ import { useWordLink } from "../hooks/useWordLink";
 import { useMediaQuery, WIDE_SCREEN_QUERY } from "../hooks/useMediaQuery";
 import { REVIEW_KEYS_HINT, useReviewKeys } from "../hooks/useReviewKeys";
 import { XP_REWARDS } from "../lib/xpRewards";
-import { buildReviewQueue, formatDueIn, isDue, nextDueAt, planReviewOutcome } from "../lib/srs";
+import {
+  buildReviewQueue,
+  formatDueIn,
+  isDue,
+  nextDueAt,
+  nextMatureStreak,
+  planReviewOutcome,
+  shouldGraduate,
+  splitWordbook,
+} from "../lib/srs";
 import SegmentedTabs from "../components/SegmentedTabs";
 import SentencebookList from "../components/SentencebookList";
 import SentenceReviewDeck from "../components/SentenceReviewDeck";
@@ -115,8 +125,21 @@ function GroupChips({
 // 세트에는 **복습할 때가 된 단어만** 들어간다(`buildReviewQueue`). 오른쪽은 "알아요",
 // 왼쪽은 "모르겠어요"이고 둘 다 SRS에 반영된다. 삭제는 스와이프가 아니라 카드 아래 버튼이다 —
 // 예전엔 왼쪽이 삭제라 "모른다"를 SRS에 알릴 길이 없었고, 간격은 늘어나기만 했다.
-function ReviewDeck({ group, entries }: { group: string; entries: WordbookEntry[] }) {
+//
+// `entries`에는 졸업한 단어가 없다(부모가 뺀다). 외운 단어에서 두 번 더 "알아요"하면 이 복습에서
+// 졸업하고, 그 자리에서 한 줄로 알려준다 — 말없이 사라지면 지워진 줄 안다.
+function ReviewDeck({
+  group,
+  entries,
+  graduatedCount,
+}: {
+  group: string;
+  entries: WordbookEntry[];
+  graduatedCount: number;
+}) {
   const review = useWordbookStore((s) => s.review);
+  const matureDays = useSettings((s) => s.matureDays);
+  const graduationReviews = useSettings((s) => s.graduationReviews);
   const removeWord = useWordbookStore((s) => s.removeWord);
   const restoreEntry = useWordbookStore((s) => s.restoreEntry);
   const recordProgress = useGamificationStore((s) => s.recordProgress);
@@ -127,6 +150,7 @@ function ReviewDeck({ group, entries }: { group: string; entries: WordbookEntry[
   const setQueueInStore = useWordbookReview((s) => s.setQueue);
   const showFurigana = useWordbookView((s) => s.showFurigana);
   const [undo, setUndo] = useState<WordbookEntry | null>(null);
+  const [graduatedWord, setGraduatedWord] = useState<string | null>(null);
   const [revealedId, setRevealedId] = useState<string | null>(null);
   const [exitDir, setExitDir] = useState<CardExit>("left");
   // "지금 복습할 단어가 있나"를 판단하는 기준 시각. 렌더마다 Date.now()를 부르면 값이
@@ -166,6 +190,12 @@ function ReviewDeck({ group, entries }: { group: string; entries: WordbookEntry[
     return () => clearTimeout(t);
   }, [undo]);
 
+  useEffect(() => {
+    if (!graduatedWord) return;
+    const t = setTimeout(() => setGraduatedWord(null), 6000);
+    return () => clearTimeout(t);
+  }, [graduatedWord]);
+
   function handleSwipe(wordId: string, direction: "left" | "right") {
     if (lastHandledRef.current === wordId) return;
     lastHandledRef.current = wordId;
@@ -175,9 +205,17 @@ function ReviewDeck({ group, entries }: { group: string; entries: WordbookEntry[
     if (entry) {
       const at = Date.now();
       const outcome = planReviewOutcome(entry.srs, know, at);
-      if (outcome.updateSrs) review(wordId, know);
-      if (outcome.grantXp) recordProgress(XP_REWARDS.wordReviewed);
       const word = findWordById(wordId);
+      if (outcome.updateSrs) {
+        // store가 하는 계산과 같은 함수로 미리 본다(졸업 여부를 알리려고).
+        const graduates = shouldGraduate(
+          nextMatureStreak(entry.srs, know, entry.matureReviews ?? 0, matureDays),
+          graduationReviews
+        );
+        review(wordId, know);
+        if (graduates) setGraduatedWord(word?.word ?? wordId);
+      }
+      if (outcome.grantXp) recordProgress(XP_REWARDS.wordReviewed);
       if (word) {
         recordStudyEvent({
           type: know ? "word-review-known" : "word-review-unknown",
@@ -230,17 +268,28 @@ function ReviewDeck({ group, entries }: { group: string; entries: WordbookEntry[
     onAnswer: (know) => currentId && handleSwipe(currentId, know ? "right" : "left"),
   });
 
+  const graduationBar = graduatedWord && (
+    <div className="mt-4 rounded-2xl bg-primary/10 px-4 py-2 text-center text-sm text-primary">
+      🎓 <span className="font-ja">{graduatedWord}</span> 졸업! 이제 목록·복습에 안 나와요.
+    </div>
+  );
+
   if (entries.length === 0) {
     return (
       <div className="mt-10 flex flex-col items-center gap-3 text-center text-gray-400">
-        <p>아직 담아둔 단어가 없어요. 사전에서 단어를 찾아 담아보세요.</p>
+        <p>
+          {graduatedCount > 0
+            ? "담아둔 단어를 모두 졸업했어요 🎓 새 단어를 담아보세요."
+            : "아직 담아둔 단어가 없어요. 사전에서 단어를 찾아 담아보세요."}
+        </p>
         <Link
           to="/dictionary"
           className="btn-press rounded-2xl bg-primary px-5 py-2.5 font-bold text-white"
-          style={{ ["--btn-shadow" as string]: "#3d9401" }}
+          style={{ ["--btn-shadow" as string]: "var(--color-primary-dark)" }}
         >
           📖 사전에서 찾기
         </Link>
+        {graduationBar}
       </div>
     );
   }
@@ -278,6 +327,7 @@ function ReviewDeck({ group, entries }: { group: string; entries: WordbookEntry[
           그래도 더 복습하기
         </button>
         {undoBar}
+        {graduationBar}
       </div>
     );
   }
@@ -346,23 +396,29 @@ function ReviewDeck({ group, entries }: { group: string; entries: WordbookEntry[
       <p className="mt-2 hidden text-xs text-gray-300 lg:block">{REVIEW_KEYS_HINT}</p>
 
       {undoBar}
+      {graduationBar}
     </div>
   );
 }
 
+// 단어 목록은 세 칸이다(`splitWordbook`): 외우는 중(펼침) · 외운 단어(간격이 설정 기준 이상, 접힘) ·
+// 졸업한 단어(외운 뒤 복습에서 설정한 횟수만큼 더 안 단어, 접힘). 외운 단어는 복습에는 계속 나오고,
+// 졸업한 단어는 복습에서도 빠진다 — 지우지는 않아서 "다시 외우기"로 되살린다.
 function WordList({ entries }: { entries: WordbookEntry[] }) {
-  const wordLink = useWordLink();
-  const groups = useWordbookStore((s) => s.groups);
-  const removeWord = useWordbookStore((s) => s.removeWord);
-  const showFurigana = useWordbookView((s) => s.showFurigana);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
-  // 넓은 화면은 표다 — 카드 목록 그대로면 한 줄에 단어 하나가 900px을 차지하고 뜻도 안 보였다.
-  // 뜻·급수·다음 복습을 한눈에 훑어 "뭘 아직 모르지?"를 가려내는 화면이 된다.
-  const isWide = useMediaQuery(WIDE_SCREEN_QUERY);
   // "다음 복습" 기준 시각 — 렌더마다 Date.now()를 부르지 않게 목록을 열 때 한 번 잡는다.
   const [now] = useState(() => Date.now());
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [showMature, setShowMature] = useState(false);
+  const [showGraduated, setShowGraduated] = useState(false);
+  const matureDays = useSettings((s) => s.matureDays);
+  const graduationReviews = useSettings((s) => s.graduationReviews);
+  const { learning, mature, graduated } = useMemo(
+    () => splitWordbook(entries, matureDays),
+    [entries, matureDays]
+  );
+  const toggleExpand = (id: string) => setExpandedId(expandedId === id ? null : id);
 
-  if (entries.length === 0) {
+  if (learning.length + mature.length + graduated.length === 0) {
     return (
       <div className="mt-10 flex flex-col items-center gap-3 text-center text-gray-400">
         <p>아직 담아둔 단어가 없어요.</p>
@@ -373,13 +429,121 @@ function WordList({ entries }: { entries: WordbookEntry[] }) {
     );
   }
 
+  const sectionButton = (open: boolean, onClick: () => void, label: string, count: number) => (
+    <button
+      onClick={onClick}
+      aria-expanded={open}
+      className="mt-6 flex w-full items-center gap-2 rounded-2xl bg-gray-50 px-4 py-2.5 text-left text-sm text-gray-600"
+    >
+      <span className="flex-1">
+        {label} <span className="text-gray-400">{count}</span>
+      </span>
+      <span className="text-gray-400">{open ? "▲" : "▼"}</span>
+    </button>
+  );
+
+  return (
+    <>
+      {learning.length > 0 ? (
+        <WordRows entries={learning} now={now} expandedId={expandedId} onToggleExpand={toggleExpand} />
+      ) : (
+        <p className="mt-10 text-center text-gray-400">지금 외우는 단어를 다 외웠어요! 🎉</p>
+      )}
+
+      {mature.length > 0 && (
+        <>
+          {sectionButton(showMature, () => setShowMature((v) => !v), "✓ 외운 단어", mature.length)}
+          {showMature && (
+            <>
+              <p className="mt-2 px-1 text-xs text-gray-400">
+                복습 간격이 {matureDays}일을 넘긴 단어예요.{" "}
+                {graduationReviews > 0
+                  ? `복습에서 ${graduationReviews}번 더 알면 졸업해요.`
+                  : "졸업은 꺼 두었어요."}{" "}
+                <Link to="/settings" className="text-info">
+                  기준 바꾸기
+                </Link>
+              </p>
+              <WordRows entries={mature} now={now} expandedId={expandedId} onToggleExpand={toggleExpand} />
+            </>
+          )}
+        </>
+      )}
+
+      {graduated.length > 0 && (
+        <>
+          {sectionButton(showGraduated, () => setShowGraduated((v) => !v), "🎓 졸업한 단어", graduated.length)}
+          {showGraduated && <GraduatedList entries={graduated} />}
+        </>
+      )}
+    </>
+  );
+}
+
+/** 졸업한 단어 — 복습에 안 나온다. 다시 외우려면 "다시 외우기"(일정은 처음부터). */
+function GraduatedList({ entries }: { entries: WordbookEntry[] }) {
+  const wordLink = useWordLink();
+  const ungraduate = useWordbookStore((s) => s.ungraduate);
+  const showFurigana = useWordbookView((s) => s.showFurigana);
+  return (
+    <>
+      <p className="mt-2 px-1 text-xs text-gray-400">복습에 더는 나오지 않아요. 다시 외우려면 꺼내세요.</p>
+      <ul className="mt-2 flex flex-col gap-2">
+        {entries.map((entry) => {
+          const word = findWordById(entry.wordId);
+          if (!word) return null;
+          return (
+            <li
+              key={entry.wordId}
+              className="flex items-center gap-2 rounded-2xl border-2 border-gray-100 bg-white p-3"
+            >
+              <Link {...wordLink(word.id)} className="min-w-0 flex-1">
+                <span className="font-ja text-lg">{word.word}</span>
+                {showFurigana && word.reading !== word.word && (
+                  <span className="ml-2 font-ja text-sm text-gray-400">{word.reading}</span>
+                )}
+                <span className="ml-2 truncate text-sm text-gray-500">{displayMeaning(word)}</span>
+              </Link>
+              <button
+                onClick={() => ungraduate(entry.wordId)}
+                className="shrink-0 rounded-full bg-gray-100 px-2 py-1 text-xs text-gray-500"
+              >
+                다시 외우기
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
+
+function WordRows({
+  entries,
+  now,
+  expandedId,
+  onToggleExpand,
+}: {
+  entries: WordbookEntry[];
+  now: number;
+  expandedId: string | null;
+  onToggleExpand: (wordId: string) => void;
+}) {
+  const wordLink = useWordLink();
+  const groups = useWordbookStore((s) => s.groups);
+  const removeWord = useWordbookStore((s) => s.removeWord);
+  const showFurigana = useWordbookView((s) => s.showFurigana);
+  // 넓은 화면은 표다 — 카드 목록 그대로면 한 줄에 단어 하나가 900px을 차지하고 뜻도 안 보였다.
+  // 뜻·급수·다음 복습을 한눈에 훑어 "뭘 아직 모르지?"를 가려내는 화면이 된다.
+  const isWide = useMediaQuery(WIDE_SCREEN_QUERY);
+
   if (isWide) {
     return (
       <WordTable
         entries={entries}
         now={now}
         expandedId={expandedId}
-        onToggleExpand={(id) => setExpandedId(expandedId === id ? null : id)}
+        onToggleExpand={onToggleExpand}
       />
     );
   }
@@ -402,7 +566,7 @@ function WordList({ entries }: { entries: WordbookEntry[] }) {
                 )}
               </Link>
               <button
-                onClick={() => setExpandedId(isExpanded ? null : entry.wordId)}
+                onClick={() => onToggleExpand(entry.wordId)}
                 className="rounded-full bg-gray-100 px-2 py-1 text-xs text-gray-500"
               >
                 그룹
@@ -579,14 +743,18 @@ function WordbookPage() {
         : allEntries.filter((e) => e.groupIds.includes(activeGroup)),
     [allEntries, activeGroup]
   );
+  // 졸업한 단어는 복습·활용 연습·단어 개수에서 빠진다(목록의 "졸업한 단어" 칸에만 있다).
+  const studyingEntries = useMemo(() => filteredEntries.filter((e) => !e.graduatedAt), [filteredEntries]);
+  const graduatedInGroup = filteredEntries.length - studyingEntries.length;
+  const studyingCount = useMemo(() => allEntries.filter((e) => !e.graduatedAt).length, [allEntries]);
 
   // 지금 보고 있는 그룹의 동사만 활용 연습에 낸다 — 그룹이 곧 "이번에 외우는 단어"다.
   const drillVerbs = useMemo(
     () =>
-      filteredEntries
+      studyingEntries
         .map((e) => findWordById(e.wordId))
         .filter((w): w is WordEntry => w !== undefined && isDrillableVerb(w)),
-    [filteredEntries]
+    [studyingEntries]
   );
   const [drillPool, setDrillPool] = useState<WordEntry[] | null>(null);
 
@@ -633,7 +801,7 @@ function WordbookPage() {
       className={isWide ? "" : "mt-4"}
       fill
       options={[
-        { key: "word", label: "단어", hint: String(allEntries.length) },
+        { key: "word", label: "단어", hint: String(studyingCount) },
         { key: "sentence", label: "문장", hint: String(sentenceCount) },
       ]}
       value={tab}
@@ -677,7 +845,12 @@ function WordbookPage() {
     tab === "sentence" ? (
       mode === "review" ? <SentenceReviewDeck /> : <SentencebookList />
     ) : mode === "review" ? (
-      <ReviewDeck key={activeGroup} group={activeGroup} entries={filteredEntries} />
+      <ReviewDeck
+        key={activeGroup}
+        group={activeGroup}
+        entries={studyingEntries}
+        graduatedCount={graduatedInGroup}
+      />
     ) : (
       <WordList entries={filteredEntries} />
     );

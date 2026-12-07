@@ -7,6 +7,9 @@ import { useLearnerMemoryStore } from "./stores/learnerMemoryStore";
 import { useAppearance, useDebugMode } from "./stores/pageStateStore";
 import { parseDebugQuery, stripDebugQuery } from "./lib/debugMode";
 import { followSystemTheme } from "./lib/theme";
+import { useSettings } from "./stores/settingsStore";
+import { resolveLook } from "./lib/appSettings";
+import { applyLook } from "./lib/applyLook";
 import { trackAppViewport } from "./lib/appViewport";
 import { scheduleKanaModelAutoDownload } from "./lib/kanaModelController";
 
@@ -25,6 +28,15 @@ function App() {
   // "시스템"일 때 OS 설정이 바뀌는 것을 따라간다. 대문도 덮어야 해서 역시 Layout이 아니라 여기다.
   const theme = useAppearance((s) => s.theme);
   useEffect(() => followSystemTheme(theme), [theme]);
+
+  // 설정의 강조색·글꼴. 첫 페인트는 index.html이 `app-look` 캐시로 칠했고, 여기서는 바꿨을 때를 따라가며
+  // 그 캐시를 새로 적는다(백업에서 되돌린 뒤에도 여기서 맞춰진다). 대문도 덮어야 해서 App이다.
+  const primaryColor = useSettings((s) => s.primaryColor);
+  const koreanFont = useSettings((s) => s.koreanFont);
+  const japaneseFont = useSettings((s) => s.japaneseFont);
+  useEffect(() => {
+    applyLook(resolveLook({ ...useSettings.getState(), primaryColor, koreanFont, japaneseFont }));
+  }, [primaryColor, koreanFont, japaneseFont]);
 
   // 디버그 모드: `?debug=1` / `?debug=0`. 읽은 뒤에는 주소에서 지운다 — 안 지우면 새로고침·
   // 공유 링크로 계속 따라다니고, 다른 파라미터(`?review=weak`)와 섞인 주소가 지저분해진다.

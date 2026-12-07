@@ -89,7 +89,7 @@ function WordMeaningDialog({
                     inWordbook ? "bg-gray-100 text-gray-400" : "bg-primary text-white"
                   }`}
                   style={
-                    { "--btn-shadow": inWordbook ? "rgb(0 0 0 / 0.15)" : "#3d9401" } as React.CSSProperties
+                    { "--btn-shadow": inWordbook ? "rgb(0 0 0 / 0.15)" : "var(--color-primary-dark)" } as React.CSSProperties
                   }
                 >
                   {inWordbook ? "✓" : "🗂️"} 단어장
@@ -124,7 +124,7 @@ function WordMeaningDialog({
               {...wordLink(word.id)}
               onClick={onLeave}
               className="btn-press mt-5 block w-full rounded-2xl bg-primary py-3 text-center font-bold text-white"
-              style={{ "--btn-shadow": "#3d9401" } as React.CSSProperties}
+              style={{ "--btn-shadow": "var(--color-primary-dark)" } as React.CSSProperties}
             >
               📖 공부하기
             </Link>

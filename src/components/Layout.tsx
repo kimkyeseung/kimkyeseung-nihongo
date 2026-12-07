@@ -176,7 +176,7 @@ function Layout() {
             좁은 화면(sm 미만)에서는 "김계승"을 작게 위에 얹어 "일본어"만 한 줄을 차지한다 — 한 줄일 땐
             375px에서 "김계승 일..."로 잘렸다. 두 줄 모두 leading-none이라 헤더 높이는 로고(32px)와
             거의 같다. sm 이상은 예전처럼 한 줄.
-            **헤더 아이콘은 둘(🧠·ⓘ)이 한계다** — 셋으로 늘렸더니 375px에서 제목이 7px 모자라
+            **헤더 아이콘은 둘(🧠·⚙️)이 한계다** — 셋으로 늘렸더니 375px에서 제목이 7px 모자라
             잘렸다. 새 페이지는 /curriculum처럼 다른 페이지에서 링크로 잇는 쪽을 먼저 볼 것. */}
         <Link to="/" className="flex min-w-0 items-center gap-2" aria-label="대문으로">
           {/* 이름 텍스트가 바로 옆에 있고 Link에 이미 aria-label이 있어서 장식용 — alt를
@@ -193,7 +193,7 @@ function Layout() {
         </Link>
         <div className="flex items-center gap-2">
           <GamificationBar />
-          {/* /memory도 /about과 같은 취급 — 스펙에 없는 페이지는 하단 네비에 욱여넣지 않고
+          {/* /memory도 /settings와 같은 취급 — 스펙에 없는 페이지는 하단 네비에 욱여넣지 않고
               헤더 아이콘으로만 노출한다(네비는 이미 7칸이라 375px에서 자리도 없다).
               /curriculum은 여기 넣지 않는다(위 주석) — 대문의 "오늘의 학습" 카드와 /memory에서
               링크로 간다. */}
@@ -206,7 +206,7 @@ function Layout() {
             🧠
           </Link>
           {/* 업데이트 내역은 **넓은 화면에서만** 헤더 아이콘이다 — 좁은 화면은 아이콘 둘이 한계(위 주석)라
-              /about 안의 링크로 가고, 안 본 새 기능이 있으면 ⓘ에 빨간 점을 단다. */}
+              /settings 안의 링크로 가고, 안 본 새 기능이 있으면 ⚙️에 빨간 점을 단다. */}
           <Link
             to="/changelog"
             aria-label="업데이트 내역"
@@ -216,12 +216,14 @@ function Layout() {
             📢
             {unseenUpdate && <NewBadge className="absolute -top-1 -right-1" />}
           </Link>
+          {/* 설정. 예전엔 ⓘ(/about)였다 — 지금은 설정이 위 칸이고 정보·업데이트 내역은 그 안에서 간다. */}
           <Link
-            to="/about"
-            aria-label={unseenUpdate ? "정보 및 출처 (새 업데이트 있음)" : "정보 및 출처"}
-            className="relative flex h-8 w-8 items-center justify-center rounded-full bg-gray-50 text-gray-400"
+            to="/settings"
+            aria-label={unseenUpdate ? "설정 (새 업데이트 있음)" : "설정"}
+            title="설정"
+            className="relative flex h-8 w-8 items-center justify-center rounded-full bg-gray-50"
           >
-            ⓘ
+            ⚙️
             {unseenUpdate && (
               <span aria-hidden className="absolute top-0 right-0 h-2.5 w-2.5 rounded-full bg-danger lg:hidden" />
             )}

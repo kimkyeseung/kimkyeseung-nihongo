@@ -1,13 +1,10 @@
-import { useEffect } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link } from "react-router-dom";
 import AdSlot from "../components/AdSlot";
 import { AD_SLOTS } from "../lib/ads";
-import BackupCard from "../components/BackupCard";
-import SegmentedTabs from "../components/SegmentedTabs";
 import NewBadge from "../components/NewBadge";
 import { useUnseenUpdate } from "../hooks/useUnseenUpdate";
 import { TOUR_FIRST_STOP_STEP } from "../lib/onboarding";
-import { useAppearance, useGuidedTour } from "../stores/pageStateStore";
+import { useGuidedTour } from "../stores/pageStateStore";
 
 const SOURCES = [
   {
@@ -49,21 +46,13 @@ const SOURCES = [
 ];
 
 function AboutPage() {
-  const theme = useAppearance((s) => s.theme);
-  const setTheme = useAppearance((s) => s.setTheme);
   const goToTourStep = useGuidedTour((s) => s.goTo);
-  const { hash } = useLocation();
   const unseenUpdate = useUnseenUpdate();
-
-  // react-router는 #주소로 스크롤해 주지 않는다. 375px에서 백업 카드는 첫 화면 아래에 있다.
-  useEffect(() => {
-    if (hash === "#backup") document.getElementById("backup")?.scrollIntoView({ block: "start" });
-  }, [hash]);
 
   return (
     <div className="mx-auto w-full max-w-3xl p-4 sm:p-6">
-      <Link to="/gojuon" className="text-info">
-        ← 돌아가기
+      <Link to="/settings" className="text-info">
+        ← 설정으로
       </Link>
 
       <div className="mt-4 flex items-center gap-3">
@@ -91,20 +80,7 @@ function AboutPage() {
         데이터셋을 가공한 정적 데이터에서만 가져옵니다.
       </p>
 
-      {/* 서버가 없는 앱이라 학습 데이터를 지킬 방법이 이것뿐이다 — 출처 목록보다 위에 둔다. */}
-      <h3 className="mt-6 text-sm font-bold text-gray-500">화면 모드</h3>
-      <SegmentedTabs
-        className="mt-2"
-        fill
-        options={[
-          { key: "system", label: "기기 설정" },
-          { key: "light", label: "☀️ 밝게" },
-          { key: "dark", label: "🌙 어둡게" },
-        ]}
-        value={theme}
-        onChange={setTheme}
-      />
-
+      {/* 화면 모드·백업은 설정(`/settings`)으로 옮겼다. 이 페이지는 설정 아래 칸이다(헤더 ⚙️ → 설정 → 정보). */}
       <h3 className="mt-6 text-sm font-bold text-gray-500">앱 둘러보기</h3>
       <button
         onClick={() => goToTourStep(TOUR_FIRST_STOP_STEP)}
@@ -112,9 +88,6 @@ function AboutPage() {
       >
         🧭 페이지별 안내 다시 보기
       </button>
-
-      <h3 id="backup" className="mt-6 scroll-mt-4 text-sm font-bold text-gray-500">내 학습 데이터 백업</h3>
-      <BackupCard />
 
       <h3 className="mt-6 text-sm font-bold text-gray-500">데이터 출처</h3>
       <ul className="mt-2 flex flex-col gap-2">

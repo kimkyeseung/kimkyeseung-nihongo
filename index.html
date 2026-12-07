@@ -35,6 +35,33 @@
         var dark = pref === "dark" || (pref === "system" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.dataset.theme = dark ? "dark" : "light";
       })();
+      // 설정의 강조색·글꼴도 첫 페인트 전에 칠한다(안 그러면 분홍을 고른 사람에게 연두가 한 번 번쩍인다).
+      // 값은 src/lib/applyLook.ts가 계산을 끝내 `app-look`에 적어 둔 것이다 — 모양을 바꾸면 둘 다 고칠 것.
+      // localStorage 값이라 그대로 믿지 않는다: 색은 hex만, 글꼴 이름은 글자·공백만, 주소는 Google Fonts만.
+      (function () {
+        try {
+          var look = JSON.parse(localStorage.getItem("app-look") || "null");
+          if (!look) return;
+          var s = document.documentElement.style;
+          var hex = /^#[0-9a-fA-F]{6}$/;
+          var name = /^[A-Za-z0-9 ]{1,40}$/;
+          if (hex.test(look.primary)) s.setProperty("--color-primary", look.primary);
+          if (hex.test(look.primaryDark)) s.setProperty("--color-primary-dark", look.primaryDark);
+          if (name.test(look.koFamily)) s.setProperty("--font-ko-family", '"' + look.koFamily + '"');
+          if (name.test(look.jaFamily)) s.setProperty("--font-ja-family", '"' + look.jaFamily + '"');
+          if (hex.test(look.primary)) {
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute("content", look.primary);
+          }
+          if (typeof look.fontHref === "string" && look.fontHref.indexOf("https://fonts.googleapis.com/css2?") === 0) {
+            var link = document.createElement("link");
+            link.id = "app-font";
+            link.rel = "stylesheet";
+            link.href = look.fontHref;
+            document.head.appendChild(link);
+          }
+        } catch (e) {}
+      })();
     </script>
     <script
       async

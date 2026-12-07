@@ -210,7 +210,7 @@ function CurriculumPage() {
           <Link
             to={lesson?.to ?? "/teacher"}
             className="btn-press mt-3 block rounded-2xl bg-primary py-3 text-center font-bold text-white"
-            style={{ ["--btn-shadow" as string]: "#3d9401" }}
+            style={{ ["--btn-shadow" as string]: "var(--color-primary-dark)" }}
           >
             ▶ 수업 시작하기
           </Link>

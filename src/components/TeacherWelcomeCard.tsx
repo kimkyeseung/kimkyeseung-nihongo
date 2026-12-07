@@ -21,7 +21,7 @@ function TeacherWelcomeCard() {
       <Link
         to="/level"
         className="btn-press mt-4 block rounded-2xl bg-primary py-3 font-bold text-white"
-        style={{ ["--btn-shadow" as string]: "#3d9401" }}
+        style={{ ["--btn-shadow" as string]: "var(--color-primary-dark)" }}
       >
         🎯 10분 실력 진단 시작
       </Link>
