@@ -145,6 +145,27 @@ function DictionaryPage() {
   // 좁은 화면은 예전 그대로 단어 상세 주소로 간다.
   const isWide = useMediaQuery(WIDE_SCREEN_QUERY);
   const panelWordId = useDictionaryView((s) => s.panelWordId);
+
+  // **입력창에 포커스를 알아서 준다**(사용자 요청) — 사전에 들어왔을 때와, 뒤로가기로 빈 사전이 됐을 때.
+  // 사전에 오는 이유는 거의 "찾아보려고"라 입력창을 한 번 더 누르게 하지 않는다.
+  // - 이렇게 준 포커스로는 자동완성을 열지 않는다(`autoFocusing`). 남아 있던 검색어로 목록이 결과 위를 덮는다.
+  // - 좁은 화면에서 결과가 떠 있으면 주지 않는다 — 폰 키보드가 올라와 결과 절반을 가린다.
+  // - iOS Safari는 사용자 동작 밖의 focus()로는 키보드를 띄우지 않는다(커서만 간다). 막을 방법이 없다.
+  const autoFocusing = useRef(false);
+  const focusSearchInput = useCallback(() => {
+    const el = inputRef.current;
+    if (!el || document.activeElement === el) return;
+    autoFocusing.current = true;
+    el.focus({ preventScroll: true });
+    autoFocusing.current = false;
+    const end = el.value.length;
+    el.setSelectionRange(end, end);
+  }, []);
+  useEffect(() => {
+    if (isWide || !useDictionaryView.getState().committedQuery) focusSearchInput();
+    // 들어왔을 때 한 번만 — 화면 폭이 바뀔 때마다 포커스를 뺏지 않는다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const setPanelWordId = useDictionaryView((s) => s.setPanelWordId);
 
   // **사전의 방문 기록은 한 가지 규칙을 따른다 — 입력창에 글자가 있는 화면 밑에는 항상 빈 사전이 있다.**
@@ -189,6 +210,7 @@ function DictionaryPage() {
       setCommittedQuery("");
       setPanelWordId(null);
       setInputValue("");
+      focusSearchInput();
       return;
     }
     const { committedQuery: remembered, query: draft } = useDictionaryView.getState();
@@ -205,6 +227,7 @@ function DictionaryPage() {
     setCommittedQuery,
     setInputValue,
     setPanelWordId,
+    focusSearchInput,
   ]);
 
   const goToWord = useCallback(
@@ -347,7 +370,9 @@ function DictionaryPage() {
               <input
                 ref={inputRef}
                 defaultValue=""
-                onFocus={() => setShowSuggestions(true)}
+                onFocus={() => {
+                  if (!autoFocusing.current) setShowSuggestions(true);
+                }}
                 onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
                 onKeyDown={handleKeyDown}
                 placeholder="한자 / 가나 / 로마자 / 한국어 뜻으로 검색 (예: 물)"
