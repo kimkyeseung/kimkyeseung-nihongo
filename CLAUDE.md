@@ -206,6 +206,12 @@ WebGPU에서 돌리는 Gemma 4. Chrome 전용 앱이 아니다("AI 안내 흐름
   스크립트는 칠하기만 한다 — hex·글꼴 이름·주소 모양을 한 번 더 확인한다. **`AppLook` 모양을 바꾸면 index.html도 고칠 것.** 적용은
   App.tsx(대문도 덮어야 해서)이고, 백업에서 되돌린 뒤 새로고침하면 App이 다시 맞춘다(첫 화면만 옛 캐시일 수 있다).
 - 복습 기준을 바꾸면 다음 복습부터 적용된다. 이미 졸업한 단어는 "안 함"으로 바꿔도 졸업 칸에 남는다("다시 외우기"로 꺼낸다).
+- **한국어 글꼴 프리셋에는 가나·한자 글리프가 없는 것만 넣는다** — 있으면 그 글꼴이 일본어를 가로채 한자를 한국식 자형(直·骨)으로
+  그린다. 처음엔 본고딕(Noto Sans KR)이 들어 있었다(브라우저에서 あ·直을 그려 픽셀 비교로 확인 — Gothic A1·Hi Melody·Gamja Flower도
+  가나가 있다). 그 덕에 `font-sans`도 `한국어, 일본어, system-ui` 순서라 font-ja를 안 단 자리의 일본어도 고른 일본어 글꼴이다.
+  Google Fonts의 unicode-range로는 판정이 안 된다(한국어 글꼴도 CJK 범위를 넓게 선언한다).
+- **순서는 학습 → 화면 → 내 학습 데이터(백업) → 앱 정보**이고 글꼴은 한 줄로 접는다(펼칠 때만 미리보기 12개를 부른다). 예전 순서는
+  모바일 2,500px에 백업이 맨 아래였다. 안 본 업데이트가 있으면 맨 위에 띠를 띄운다(헤더 ⚙️의 빨간 점이 이 페이지로 데려오므로).
 
 ## 다크 모드 (`theme.ts` / `index.css`) 구현 노트
 - `/settings`의 "화면 모드"에서(예전엔 /about에 있었다) 기기 설정 / 밝게 / 어둡게를 고른다(`useAppearance`, persist 키
@@ -366,7 +372,7 @@ src/lib/           정적 데이터 조회 헬퍼(kanji.ts, kanjivg.ts, dictiona
                      sentenceReview.test.ts · kanjiWriting.test.ts · kanjiRelations.test.ts(부수 포함) · studyCalendar.test.ts ·
                      teacherCommands.test.ts · unitCheck.test.ts · appViewport.test.ts ·
                      chatHistory.test.ts · teacherPrompts.test.ts · modelReadings.test.ts · japaneseVoices.test.ts ·
-                     levelTestBank.test.ts · levelTest/(adaptive·result·questions·run·history·comment).test.ts ·
+                     levelTestBank.test.ts · levelTest/(adaptive·result·questions·run·history·comment).test.ts · chunkError.test.ts ·
                      appSettings.test.ts
 src/stores/        Zustand 스토어:
                      kanjiProgressStore·wordbookStore·sentencebookStore(단어장의 문장 칸)·
@@ -2403,6 +2409,7 @@ index.html의 viewport에 `interactive-widget=resizes-content`도 넣었다(Andr
   돌아가 등록이 조용히 실패한다(스크립트 MIME 오류). 로컬 미리보기에서는 안 보이는 종류다.
 
 ## PWA (`vite-plugin-pwa`) 구현 노트
+- **페이지 청크를 못 받으면 `RouteError`가 받는다**(router.tsx — Layout 안의 경로 없는 라우트에 걸어 헤더·네비가 남는다). 배포로 해시가 바뀐 뒤 열려 있던 탭·오프라인·서버가 끊긴 순간에 react-router 기본 화면("Unexpected Application Error! 💿")이 떴다. 온라인이면 한 번은 알아서 새로고침하고(`chunkError.ts`의 `claimChunkReload` — 30초에 한 번, 무한 새로고침 방지) 그래도 안 되면 "다시 불러오기" 버튼을 보여준다. 확인할 때 청크 파일을 숨긴 채 서비스워커가 설치되면 그 주소에 index.html이 프리캐시되니 서비스워커·캐시를 지우고 다시 볼 것.
 - 설정은 `vite.config.ts`, 등록·업데이트 안내는 `PwaUpdatePrompt`다. 업데이트는 **물어본다**
   (`registerType: "prompt"`) — 스트리밍·2GB 다운로드 중에 화면을 갈아치우면 안 된다.
   `skipWaiting`을 켜지 말 것. `clientsClaim`은 켜 둔다(첫 설치 때만 효과가 있고, 없으면 첫

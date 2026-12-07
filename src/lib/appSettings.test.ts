@@ -78,3 +78,11 @@ describe("resolveLook", () => {
     for (const c of PRIMARY_COLORS) expect(reserved).not.toContain(c.color);
   });
 });
+
+describe("한국어 글꼴 프리셋", () => {
+  it("가나·한자가 든 글꼴은 넣지 않는다(일본어를 한국식 자형으로 가로챈다)", () => {
+    // 2026-12-07 브라우저에서 글리프를 그려 확인한 목록. 새로 걸리는 글꼴을 찾으면 여기에 더할 것.
+    const hasJapaneseGlyphs = ["Noto Sans KR", "Gothic A1", "Hi Melody", "Gamja Flower", "Noto Serif KR"];
+    for (const f of KOREAN_FONTS) expect(hasJapaneseGlyphs).not.toContain(f.family);
+  });
+});

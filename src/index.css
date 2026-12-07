@@ -11,7 +11,11 @@
   --color-danger: #ff4b4b;
 
   /* 글꼴 이름은 설정에서 바꾼다 — 아래 :root의 --font-ko-family / --font-ja-family(applyLook.ts). */
-  --font-sans: var(--font-ko-family), system-ui, sans-serif;
+  /*
+   * 한국어 글꼴 다음에 일본어 글꼴을 둔다 — 한국어 글꼴 프리셋에는 가나·한자가 없어서(appSettings.ts), 따로
+   * font-ja를 안 단 자리의 일본어도 고른 일본어 글꼴로 그려진다. 예전엔 system-ui로 떨어져 lang에 따라 모양이 갈렸다.
+   */
+  --font-sans: var(--font-ko-family), var(--font-ja-family), system-ui, sans-serif;
   --font-ja: var(--font-ja-family), system-ui, sans-serif;
   /*
    * 한국어와 일본어가 한 줄에 섞이는 자리(입력창 등)에 쓴다 — 한글·영문은 Jua로,

@@ -5,7 +5,7 @@
 // 모르는 id는 기본값으로 읽는다(`sanitizeSettings`).
 
 export type PrimaryColorId = "lime" | "teal" | "ocean" | "violet" | "pink" | "cocoa";
-export type KoreanFontId = "jua" | "gowun-dodum" | "do-hyeon" | "nanum-gothic" | "noto-sans-kr" | "gaegu";
+export type KoreanFontId = "jua" | "gowun-dodum" | "do-hyeon" | "nanum-gothic" | "ibm-plex-kr" | "gaegu";
 export type JapaneseFontId =
   | "kosugi-maru"
   | "m-plus-rounded"
@@ -47,12 +47,18 @@ export type FontPreset<Id extends string> = {
   hint?: string;
 };
 
+/**
+ * **가나·한자 글리프가 없는 글꼴만 넣는다.** 있으면 그 글꼴이 일본어를 가로채서 한자를 한국식 자형(直·骨·角)으로
+ * 그린다 — 일본어 학습 앱에서 틀린 글자 모양을 보여주는 셈이다. 2026-12-07에 브라우저에서 글리프를 실제로 그려
+ * 재 봤다: Noto Sans KR은 가나·한자 둘 다, Gothic A1·Hi Melody·Gamja Flower는 가나가 있다(그래서 뺐다).
+ * 아래 여섯은 한글·라틴만이다. 새로 넣을 땐 같은 방법(그 글꼴 vs 대체 글꼴로 あ·直을 그려 픽셀 비교)으로 확인할 것.
+ */
 export const KOREAN_FONTS: FontPreset<KoreanFontId>[] = [
   { id: "jua", label: "주아", family: "Jua", googleFamily: "Jua", hint: "기본 · 둥글고 귀여운" },
   { id: "gowun-dodum", label: "고운돋움", family: "Gowun Dodum", googleFamily: "Gowun Dodum", hint: "부드러운" },
   { id: "do-hyeon", label: "도현", family: "Do Hyeon", googleFamily: "Do Hyeon", hint: "굵고 또렷한" },
   { id: "nanum-gothic", label: "나눔고딕", family: "Nanum Gothic", googleFamily: "Nanum Gothic:wght@400;700", hint: "단정한" },
-  { id: "noto-sans-kr", label: "본고딕", family: "Noto Sans KR", googleFamily: "Noto Sans KR:wght@400;700", hint: "깔끔한" },
+  { id: "ibm-plex-kr", label: "IBM Plex", family: "IBM Plex Sans KR", googleFamily: "IBM Plex Sans KR:wght@400;700", hint: "깔끔한" },
   { id: "gaegu", label: "개구", family: "Gaegu", googleFamily: "Gaegu:wght@400;700", hint: "손글씨" },
 ];
 

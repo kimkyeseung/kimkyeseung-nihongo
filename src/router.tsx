@@ -1,6 +1,7 @@
 import { lazy } from "react";
 import { createBrowserRouter, Navigate, useParams } from "react-router-dom";
 import Layout from "./components/Layout";
+import RouteError from "./components/RouteError";
 import { wordPath } from "./lib/wordLink";
 // 대문은 앱의 첫 화면이라 lazy로 나누면 오히려 청크 왕복이 한 번 더 생긴다. 대신 이 페이지가
 // 쓰는 큰 데이터는 전부 preloadAssets.ts의 동적 import 뒤에 있어서 진입 청크는 그대로 가볍다.
@@ -25,7 +26,9 @@ const AboutPage = lazy(() => import("./pages/AboutPage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const PrivacyPage = lazy(() => import("./pages/PrivacyPage"));
 const ChangelogPage = lazy(() => import("./pages/ChangelogPage"));
-const PromptApiDiagnosticsPage = lazy(() => import("./pages/PromptApiDiagnosticsPage"));
+const PromptApiDiagnosticsPage = lazy(
+  () => import("./pages/PromptApiDiagnosticsPage"),
+);
 // 시험 화면(디버그 전용 — 페이지 안에서 막는다). 어디에서도 링크하지 않는다.
 const AsrLabPage = lazy(() => import("./pages/AsrLabPage"));
 
@@ -40,35 +43,43 @@ function LegacyWordRedirect() {
 
 export const router = createBrowserRouter([
   // 대문(`/`)은 헤더·하단 네비게이션이 없는 전체 화면이라 Layout 밖에 둔다.
-  { path: "/", element: <HomePage /> },
+  { path: "/", element: <HomePage />, errorElement: <RouteError /> },
   {
     // path 없는 레이아웃 라우트 — URL에는 아무것도 더하지 않고 자식들만 감싼다.
     element: <Layout />,
+    errorElement: <RouteError />,
     children: [
-      { path: "conversation", element: <ConversationPage /> },
-      { path: "gojuon", element: <GojuonPage /> },
-      { path: "dictionary", element: <DictionaryPage /> },
-      // 단어 상세는 **사전의 하위 화면이 아니다** — 단어장·회화·선생님·한자·오십음도에서도
-      // 들어오므로 주소도 사전 밑에 두지 않는다(lib/wordLink.ts 주석).
-      { path: "word/:id", element: <WordDetailPage /> },
-      // 예전 주소(`/dictionary/:id`)로 저장해둔 북마크·공유 링크를 깨뜨리지 않는다.
-      { path: "dictionary/:id", element: <LegacyWordRedirect /> },
-      { path: "wordbook", element: <WordbookPage /> },
-      { path: "kanji", element: <KanjiPage /> },
-      { path: "writing", element: <WritingPage /> },
-      { path: "teacher", element: <TeacherPage /> },
-      { path: "memory", element: <MemoryPage /> },
-      { path: "curriculum", element: <CurriculumPage /> },
-      // 레벨 진단. `/diagnostics`(Prompt API 자가진단)와 이름이 겹치지 않게 일부러 `/level`로 했다.
-      { path: "level", element: <LevelTestPage /> },
-      { path: "about", element: <AboutPage /> },
-      { path: "settings", element: <SettingsPage /> },
-      // 헤더 아이콘 자리는 이미 둘이라(⚙️·🧠) /about 안에서 링크로 간다.
-      { path: "privacy", element: <PrivacyPage /> },
-      // 업데이트 내역 — 좁은 화면은 헤더 아이콘이 아니라 대문 푸터·/settings·/about에서 링크로 간다(lg에선 헤더 📢).
-      { path: "changelog", element: <ChangelogPage /> },
-      { path: "diagnostics", element: <PromptApiDiagnosticsPage /> },
-      { path: "lab/asr", element: <AsrLabPage /> },
+      {
+        // 페이지 오류(대개 배포 뒤 옛 탭이 청크를 못 받은 것)는 여기서 받는다 — Layout 안이라
+        // 헤더·하단 네비가 남는다. 위의 errorElement는 Layout 자체가 깨졌을 때 몫이다.
+        errorElement: <RouteError />,
+        children: [
+          { path: "conversation", element: <ConversationPage /> },
+          { path: "gojuon", element: <GojuonPage /> },
+          { path: "dictionary", element: <DictionaryPage /> },
+          // 단어 상세는 **사전의 하위 화면이 아니다** — 단어장·회화·선생님·한자·오십음도에서도
+          // 들어오므로 주소도 사전 밑에 두지 않는다(lib/wordLink.ts 주석).
+          { path: "word/:id", element: <WordDetailPage /> },
+          // 예전 주소(`/dictionary/:id`)로 저장해둔 북마크·공유 링크를 깨뜨리지 않는다.
+          { path: "dictionary/:id", element: <LegacyWordRedirect /> },
+          { path: "wordbook", element: <WordbookPage /> },
+          { path: "kanji", element: <KanjiPage /> },
+          { path: "writing", element: <WritingPage /> },
+          { path: "teacher", element: <TeacherPage /> },
+          { path: "memory", element: <MemoryPage /> },
+          { path: "curriculum", element: <CurriculumPage /> },
+          // 레벨 진단. `/diagnostics`(Prompt API 자가진단)와 이름이 겹치지 않게 일부러 `/level`로 했다.
+          { path: "level", element: <LevelTestPage /> },
+          { path: "about", element: <AboutPage /> },
+          { path: "settings", element: <SettingsPage /> },
+          // 헤더 아이콘 자리는 이미 둘이라(⚙️·🧠) /about 안에서 링크로 간다.
+          { path: "privacy", element: <PrivacyPage /> },
+          // 업데이트 내역 — 좁은 화면은 헤더 아이콘이 아니라 대문 푸터·/settings·/about에서 링크로 간다(lg에선 헤더 📢).
+          { path: "changelog", element: <ChangelogPage /> },
+          { path: "diagnostics", element: <PromptApiDiagnosticsPage /> },
+          { path: "lab/asr", element: <AsrLabPage /> },
+        ],
+      },
     ],
   },
 ]);
