@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import SpeakButton from "./SpeakButton";
 import { getKoreanReadingForWord } from "../lib/kanji";
+import { headwordDisplay } from "../lib/headwordDisplay";
 import { useWordLink } from "../hooks/useWordLink";
 import { translatePos } from "../lib/posTags";
 import { XP_REWARDS } from "../lib/xpRewards";
@@ -30,6 +31,7 @@ function WordMeaningDialog({
   const toggleWord = useWordbookStore((s) => s.toggleWord);
   const recordProgress = useGamificationStore((s) => s.recordProgress);
   const koreanReading = word ? getKoreanReadingForWord(word.word) : null;
+  const hw = word ? headwordDisplay(word) : null;
 
   // 문장을 읽다 단어를 탭해 뜻을 열어본 것 자체가 "이 단어를 몰랐다"는 신호다 — 단어장
   // 스와이프에는 "모르겠다" 경로가 없어서(왼쪽은 삭제) 지금 이 앱에서 가장 쓸 만한 약점
@@ -73,9 +75,10 @@ function WordMeaningDialog({
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <p className="font-ja text-3xl">{word.word}</p>
+                <p className="font-ja text-3xl">{hw?.main}</p>
                 <p className="mt-1 font-ja text-lg text-gray-500">
-                  {word.reading}
+                  {hw?.kanaReason && <span className="mr-1 font-sans text-sm text-gray-400">한자 표기</span>}
+                  {hw?.kanaReason ? word.word : word.reading}
                   {koreanReading && <span className="ml-2 text-base text-gray-400">({koreanReading})</span>}
                   {/* 한자 표기 대신 사전의 가나 읽기를 읽힌다 — 음성 엔진이 다른 음으로 읽는 걸 막는다. */}
                   <SpeakButton text={word.reading || word.word} label="단어 발음 듣기" className="ml-2" />

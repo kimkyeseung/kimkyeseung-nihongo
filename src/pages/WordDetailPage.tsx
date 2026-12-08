@@ -16,6 +16,8 @@ import { findWordById, levelLabel } from "../lib/dictionary";
 import KanjiChips from "../components/KanjiChips";
 import { backLabel, originFromState } from "../lib/wordLink";
 import { getKoreanReadingForWord } from "../lib/kanji";
+import { kanaHeadwordReason, nonJoyoKanji } from "../lib/headword";
+import { isAppKanji } from "../lib/headwordDisplay";
 import {
   buildExamplePrompt,
   buildRewritePrompt,
@@ -349,6 +351,8 @@ function BackLink() {
   );
 }
 
+/** 상용한자인가 — 앱 한자 목록(kanji.json)이 곧 상용한자다(headword.ts). */
+
 /**
  * 단어 상세의 내용 — 이 페이지(`/word/:id`)와 넓은 화면 사전의 오른쪽 패널이 같이 쓴다
  * (한자의 `KanjiDetail`과 같은 나눔). 두 벌로 만들지 말 것.
@@ -358,6 +362,9 @@ export function WordDetail({ entry }: { entry: WordEntry }) {
   const toggleWord = useWordbookStore((s) => s.toggleWord);
   const recordProgress = useGamificationStore((s) => s.recordProgress);
   const koreanReading = getKoreanReadingForWord(entry.word);
+  // 姪·下さい처럼 일본에서도 가나로 쓰는 단어는 표제어를 가나로, 한자는 "이렇게도 쓴다"로만(headword.ts).
+  const kanaReason = kanaHeadwordReason(entry, isAppKanji);
+  const kanaScript = /^[p{Script=Katakana}ー]+$/u.test(entry.reading) ? "가타카나" : "히라가나";
   const adjectiveType = detectAdjectiveType(entry);
   const conjugations = getVerbConjugations(entry);
 
@@ -400,16 +407,30 @@ export function WordDetail({ entry }: { entry: WordEntry }) {
       </div>
 
       <div className="mt-2 flex items-center gap-3">
-        <h2 className="font-ja text-4xl">{entry.word}</h2>
+        <h2 className="font-ja text-4xl">{kanaReason ? entry.reading : entry.word}</h2>
         {/* 한자 표기를 그대로 읽히면 음성 엔진이 다른 음으로 읽을 수 있어 사전의 가나 읽기를 넘긴다. */}
         <SpeakButton text={entry.reading || entry.word} label="단어 발음 듣기" size="md" />
       </div>
-      <p className="mt-1 font-ja text-xl text-gray-500">
-        {entry.reading}
-        {koreanReading && <span className="ml-2 text-base text-gray-400">({koreanReading})</span>}
-      </p>
+      {kanaReason ? (
+        <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-gray-500">
+          <span className="text-sm text-gray-400">한자 표기</span>
+          <span className="font-ja text-xl">{entry.word}</span>
+          {koreanReading && <span className="text-base text-gray-400">({koreanReading})</span>}
+          <span className="w-full text-xs text-gray-400">
+            {kanaReason === "non-joyo"
+              ? `상용한자가 아닌 글자(${nonJoyoKanji(entry.word, isAppKanji).join("")})가 들어 있어 보통 ${kanaScript}로 써요.`
+              : `일본에서는 보통 ${kanaScript}로 써요.`}
+          </span>
+        </p>
+      ) : (
+        <p className="mt-1 font-ja text-xl text-gray-500">
+          {entry.reading}
+          {koreanReading && <span className="ml-2 text-base text-gray-400">({koreanReading})</span>}
+        </p>
+      )}
 
-      {entry.furigana && entry.furigana.length > 0 && (
+      {/* 가나 표제어면 후리가나 줄은 위의 「한자 표기」와 같은 말이다. */}
+      {!kanaReason && entry.furigana && entry.furigana.length > 0 && (
         <p className="mt-1 font-ja text-sm text-gray-400">
           {/* 오쿠리가나 조각(行く의 く)에는 rt가 없다 — 그대로 이으면 「く(undefined)」가 찍혔다. */}
           {entry.furigana.map((f) => (f.rt ? `${f.ruby}(${f.rt})` : f.ruby)).join(" ")}

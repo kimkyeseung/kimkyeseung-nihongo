@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useWordLink } from "../hooks/useWordLink";
 import type { WordEntry } from "../types/dictionary";
 import { displayMeaning, levelLabel } from "../lib/dictionary";
+import { headwordDisplay } from "../lib/headwordDisplay";
 
 const SWIPE_THRESHOLD = 100;
 
@@ -49,7 +50,10 @@ function WordbookCard({
   const wordLink = useWordLink();
   // 후리가나는 사전의 `furigana`(글자별로 나눈 읽기)로만 단다 — 가나뿐인 단어는 그 필드가 없다.
   // 오쿠리가나 조각(食べる의 べる)은 rt가 비어 있으니 그대로 둔다.
-  const ruby = showFurigana && entry.furigana && entry.furigana.length > 0 ? entry.furigana : null;
+  // 가나로 쓰는 단어(姪 → めい, 下さい → ください)는 앞면부터 가나다 — 후리가나를 달 한자가 없다.
+  const hw = headwordDisplay(entry);
+  const ruby =
+    !hw.kanaReason && showFurigana && entry.furigana && entry.furigana.length > 0 ? entry.furigana : null;
 
   return (
     <motion.div
@@ -101,13 +105,16 @@ function WordbookCard({
                   <span key={i}>{f.ruby}</span>
                 )
               )
-            : entry.word}
+            : hw.main}
         </h3>
         {showBack ? (
           <>
             {/* 위에 후리가나가 달려 있으면 같은 읽기를 한 줄 더 쓰지 않는다. */}
-            {!ruby && entry.reading !== entry.word && (
-              <p className="mt-2 font-ja text-xl text-gray-500">{entry.reading}</p>
+            {!ruby && hw.sub && (
+              <p className="mt-2 font-ja text-xl text-gray-500">
+                {hw.kanaReason && <span className="mr-1 text-sm text-gray-400">한자 표기</span>}
+                {hw.sub}
+              </p>
             )}
             {/* 긴 뜻풀이가 카드(h-72) 밖으로 넘치지 않게 자른다 — 전체는 "단어 상세"에서 본다. */}
             <p className="mt-3 line-clamp-3 text-gray-600">{displayMeaning(entry)}</p>

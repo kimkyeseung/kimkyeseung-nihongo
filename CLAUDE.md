@@ -79,6 +79,9 @@ WebGPU에서 돌리는 Gemma 4. Chrome 전용 앱이 아니다("AI 안내 흐름
   - 한자 검색(`kanjiSearch`의 `searchKanji`) — 순서가 틀리면 「국」에 国이 뒤로 밀리거나 「sun」에 寸(すん)이 먼저 뜬다.
     번호는 KANJIDIC2 사용 빈도 순위다(국=3위). 한국어 뜻은 `kanji-ko-meanings.json`(사전에서 뽑은 검색 전용 데이터).
 
+  - 단어 표제어의 가나 표기(`headword`의 `kanaHeadwordReason`) — 틀리면 姪·下さい가 큰 한자로 떠서 학습자가 안 쓰는 표기를 외우거나,
+    々가 든 人々까지 가나로 바뀐다. 화면은 멀쩡하다.
+
   - 학습 달력(`studyCalendar`) — 날짜를 UTC로 자르거나 달 경계에서 이웃 날을 문자열로 따지면
     달력이 하루씩 밀리거나 연속 기록이 끊겨 보인다. 화면은 그럴듯하다.
 
@@ -372,7 +375,7 @@ src/lib/           정적 데이터 조회 헬퍼(kanji.ts, kanjivg.ts, dictiona
                      grammarPatterns.test.ts · kanaPronunciation.test.ts · speechRecognition.test.ts · kanaPhonemes.test.ts · srs.test.ts ·
                      teacherPractice.test.ts · backup.test.ts · verbConjugation.test.ts ·
                      conjugationDrill.test.ts · weakReview.test.ts · weakReviewQuiz.test.ts ·
-                     sentenceReview.test.ts · kanjiWriting.test.ts · kanjiSearch.test.ts · kanjiRelations.test.ts(부수 포함) · studyCalendar.test.ts ·
+                     sentenceReview.test.ts · kanjiWriting.test.ts · kanjiSearch.test.ts · headword.test.ts · kanjiRelations.test.ts(부수 포함) · studyCalendar.test.ts ·
                      teacherCommands.test.ts · unitCheck.test.ts · appViewport.test.ts ·
                      chatHistory.test.ts · teacherPrompts.test.ts · modelReadings.test.ts · japaneseVoices.test.ts ·
                      levelTestBank.test.ts · levelTest/(adaptive·result·questions·run·history·comment).test.ts · chunkError.test.ts ·
@@ -2170,6 +2173,12 @@ index.html의 viewport에 `interactive-widget=resizes-content`도 넣었다(Andr
   raw 코드를 그대로 쓰지 말고 이 함수를 재사용할 것.
 
 ## 단어 상세 페이지 (`/word/:id`) 구현 노트
+- **일본에서 가나로 쓰는 단어는 표제어를 가나로 쓴다**(`headword.ts`, 사용자 요청): 상용한자 밖의 글자가 든 단어(姪 → めい)와
+  사전의 `usuallyKana`(JMDict `uk`, 下さい → ください). 한자는 아래에 「한자 표기」로만 보여주고 이유를 한 줄로 단다. 상용한자 판정은
+  앱 한자 목록(`kanji.json` — 상용한자 2,136자 중 2,135자)이다. 단어 상세·사전 결과 목록·최근 본 단어·단어장(목록·표·졸업 칸·복습 카드)·
+  단어 뜻 다이얼로그가 같은 표제어를 쓴다 — **표제어를 그리는 자리는 `headwordDisplay(entry)`(main·sub)를 쓸 것**(`entry.word`를 직접
+  그리면 그 자리만 姪로 남는다). 목록에서는 가나 표제어 옆의 한자가 후리가나 토글과 상관없이 보이고, 복습 카드는 가나 표제어에 후리가나를
+  달지 않는다. 한자 칩·활용 단어 목록·진단 문제처럼 한자 자체를 보여주는 자리는 그대로다.
 - **단어 상세는 사전의 하위 화면이 아니다.** 들어오는 입구가 다섯이다 — 사전 검색 결과,
   단어장 목록, `WordMeaningDialog`(회화·선생님·단어장의 문장 탭에서 단어를 탭), `KanjiDetailSheet`
   (활용 단어), `KanaDetailDialog`(대표 단어). 그래서 주소도 `/dictionary/:id`가 아니라

@@ -10,6 +10,7 @@ import { reviewTargetCount, type ReviewTargets } from "../lib/weakReview";
 import { useConfettiStore } from "../stores/confettiStore";
 import { displayMeaning, findWordById, levelLabel } from "../lib/dictionary";
 import { useWordLink } from "../hooks/useWordLink";
+import { headwordDisplay } from "../lib/headwordDisplay";
 import { useMediaQuery, WIDE_SCREEN_QUERY } from "../hooks/useMediaQuery";
 import { REVIEW_KEYS_HINT, useReviewKeys } from "../hooks/useReviewKeys";
 import { XP_REWARDS } from "../lib/xpRewards";
@@ -498,9 +499,9 @@ function GraduatedList({ entries }: { entries: WordbookEntry[] }) {
               className="flex items-center gap-2 rounded-2xl border-2 border-gray-100 bg-white p-3"
             >
               <Link {...wordLink(word.id)} className="min-w-0 flex-1">
-                <span className="font-ja text-lg">{word.word}</span>
-                {showFurigana && word.reading !== word.word && (
-                  <span className="ml-2 font-ja text-sm text-gray-400">{word.reading}</span>
+                <span className="font-ja text-lg">{headwordDisplay(word).main}</span>
+                {(showFurigana || headwordDisplay(word).kanaReason) && headwordDisplay(word).sub && (
+                  <span className="ml-2 font-ja text-sm text-gray-400">{headwordDisplay(word).sub}</span>
                 )}
                 <span className="ml-2 truncate text-sm text-gray-500">{displayMeaning(word)}</span>
               </Link>
@@ -560,9 +561,9 @@ function WordRows({
             <div className="flex items-center gap-2">
               {entry.mastered && <span className="text-primary">✓</span>}
               <Link {...wordLink(word.id)} className="flex-1">
-                <span className="font-ja text-lg">{word.word}</span>
-                {showFurigana && word.reading !== word.word && (
-                  <span className="ml-2 font-ja text-sm text-gray-400">{word.reading}</span>
+                <span className="font-ja text-lg">{headwordDisplay(word).main}</span>
+                {(showFurigana || headwordDisplay(word).kanaReason) && headwordDisplay(word).sub && (
+                  <span className="ml-2 font-ja text-sm text-gray-400">{headwordDisplay(word).sub}</span>
                 )}
               </Link>
               <button
@@ -674,10 +675,10 @@ function WordTable({
                 <Link {...wordLink(word.id)} className="min-w-0">
                   <span className="font-ja text-lg">
                     {entry.mastered && <span className="mr-1 text-primary">✓</span>}
-                    {word.word}
+                    {headwordDisplay(word).main}
                   </span>
-                  {showFurigana && word.reading !== word.word && (
-                    <span className="ml-2 font-ja text-sm text-gray-400">{word.reading}</span>
+                  {(showFurigana || headwordDisplay(word).kanaReason) && headwordDisplay(word).sub && (
+                    <span className="ml-2 font-ja text-sm text-gray-400">{headwordDisplay(word).sub}</span>
                   )}
                 </Link>
                 <div className="min-w-0">

@@ -10,6 +10,7 @@ import { useWordLink } from "../hooks/useWordLink";
 import JapaneseSuggestionList from "../components/JapaneseSuggestionList";
 import KanjiChips from "../components/KanjiChips";
 import { kanjiInText } from "../lib/kanji";
+import { headwordDisplay } from "../lib/headwordDisplay";
 import AdSlot from "../components/AdSlot";
 import { AD_SLOTS } from "../lib/ads";
 import { useMediaQuery, WIDE_SCREEN_QUERY } from "../hooks/useMediaQuery";
@@ -23,6 +24,7 @@ const AD_AFTER_RESULT = 5;
 const DRAFT_STATE = { dictionaryDraft: true };
 
 function ResultRow({ entry, onClick }: { entry: WordEntry; onClick: () => void }) {
+  const hw = headwordDisplay(entry);
   return (
     <button
       onClick={onClick}
@@ -31,8 +33,8 @@ function ResultRow({ entry, onClick }: { entry: WordEntry; onClick: () => void }
       <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
         {levelLabel(entry.jlptLevel)}
       </span>
-      <span className="shrink-0 whitespace-nowrap font-ja text-lg">{entry.word}</span>
-      <span className="min-w-0 truncate font-ja text-sm text-gray-400">{entry.reading}</span>
+      <span className="shrink-0 whitespace-nowrap font-ja text-lg">{hw.main}</span>
+      {hw.sub && <span className="min-w-0 truncate font-ja text-sm text-gray-400">{hw.sub}</span>}
       <span className="ml-auto min-w-0 flex-1 truncate text-right text-sm text-gray-500">
         {displayMeaning(entry)}
       </span>
@@ -53,6 +55,7 @@ function CompactResultRow({
   active: boolean;
   onClick: () => void;
 }) {
+  const hw = headwordDisplay(entry);
   return (
     <button
       onClick={onClick}
@@ -65,8 +68,8 @@ function CompactResultRow({
         <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
           {levelLabel(entry.jlptLevel)}
         </span>
-        <span className="shrink-0 whitespace-nowrap font-ja text-lg">{entry.word}</span>
-        <span className="min-w-0 truncate font-ja text-sm text-gray-400">{entry.reading}</span>
+        <span className="shrink-0 whitespace-nowrap font-ja text-lg">{hw.main}</span>
+        {hw.sub && <span className="min-w-0 truncate font-ja text-sm text-gray-400">{hw.sub}</span>}
       </div>
       <p className="mt-0.5 truncate text-sm text-gray-500">{displayMeaning(entry)}</p>
     </button>
@@ -449,10 +452,12 @@ function DictionaryPage() {
                         <>
                           <div className="flex items-baseline gap-2">
                             <span className="shrink-0 whitespace-nowrap font-ja text-base text-gray-700">
-                              {entry.word}
+                              {headwordDisplay(entry).main}
                             </span>
-                            {entry.reading !== entry.word && (
-                              <span className="min-w-0 truncate font-ja text-xs text-gray-400">{entry.reading}</span>
+                            {headwordDisplay(entry).sub && (
+                              <span className="min-w-0 truncate font-ja text-xs text-gray-400">
+                                {headwordDisplay(entry).sub}
+                              </span>
                             )}
                           </div>
                           <p className="mt-0.5 truncate text-sm text-gray-500">{displayMeaning(entry)}</p>
