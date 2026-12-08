@@ -1,6 +1,6 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useNavigationType, useSearchParams } from "react-router-dom";
 import { getKanjiByLevel, getKanjiEntry, kanjiList } from "../lib/kanji";
 import { searchKanji, type KoreanKanjiMeanings } from "../lib/kanjiSearch";
 import koreanMeanings from "../data/kanji-ko-meanings.json";
@@ -45,6 +45,10 @@ function KanjiPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const navigationType = useNavigationType();
+  // 페이지 전환 애니메이션 동안 떠나는 이 페이지도 **다음 페이지의 주소**를 본다. 주소를 고치는 effect는 이 값으로
+  // 막을 것 — 안 막으면 오십음도로 뒤로 가는 순간 그 주소에 `?lv=N5`를 채워 넣었다(실제로 그랬다).
+  const onKanjiPage = location.pathname === "/kanji";
   const selectedChar = searchParams.get("k");
   const selected = useMemo(
     () => (selectedChar ? (getKanjiEntry(selectedChar) ?? null) : null),
@@ -77,22 +81,24 @@ function KanjiPage() {
   const scopeAll = labelFilter !== null && view.labelAllLevels;
 
   useEffect(() => {
-    if (urlView) return;
+    if (urlView || !onKanjiPage) return;
     // 열린 한자·기록 표시(kanjiSheet)는 그대로 두고 필터만 채운다.
     navigate(
       { search: `?${kanjiViewSearch(useKanjiView.getState(), searchParams.get("k"))}` },
       { replace: true, state: location.state }
     );
-  }, [urlView, searchParams, navigate, location.state]);
+  }, [urlView, onKanjiPage, searchParams, navigate, location.state]);
 
   useEffect(() => {
-    if (urlView && !sameKanjiView(urlView, useKanjiView.getState())) setStoredView(urlView);
-  }, [urlView, setStoredView]);
+    if (onKanjiPage && urlView && !sameKanjiView(urlView, useKanjiView.getState())) setStoredView(urlView);
+  }, [onKanjiPage, urlView, setStoredView]);
 
   /** 필터를 바꾼다 — 기록을 한 칸 쌓는다. `k`는 넘긴 값만 남긴다(없으면 열린 한자를 닫는다). */
   function changeView(patch: Partial<KanjiViewParams>, k: string | null = null) {
     const next = { ...view, ...patch };
     if (sameKanjiView(next, view) && k === selectedChar) return;
+    // 필터를 고르는 건 검색을 끝내는 것이다(검색 중엔 필터 줄이 숨어 있다 — 시트의 "이 라벨 한자 보기"가 여기로 온다).
+    useKanjiSearch.getState().setQuery("");
     navigate({ search: `?${kanjiViewSearch(next, k)}` });
   }
 
@@ -116,10 +122,52 @@ function KanjiPage() {
   );
   const searching = searchResults !== null;
 
+  // **검색 결과는 방문 기록 한 칸이다**(사용자 요청 — 결과가 떠 있을 때 뒤로가기는 앱을 벗어나지 말고 검색 전 한자
+  // 페이지로 돌아가야 한다). 검색어는 주소가 아니라 메모리(`useKanjiSearch`)라, 치기 시작할 때 같은 주소에
+  // `state.kanjiSearch` 표시를 단 칸을 쌓는다(사전의 DRAFT_STATE와 같은 방식). 결과에서 여는 시트·패널 칸에도
+  // 표시를 이어 단다 — 뒤로가기로 표시가 없는 칸에 도착하면(POP) 검색을 비운다.
+  const inSearchEntry = Boolean((location.state as { kanjiSearch?: unknown } | null)?.kanjiSearch);
+  const searchState = (extra: Record<string, unknown> | null = null) =>
+    searching ? { ...extra, kanjiSearch: true } : extra;
+
+  const handledSearchKey = useRef<string | null>(null);
+  useEffect(() => {
+    // 칸마다 한 번만 — StrictMode의 두 번 실행에 칸이 두 번 쌓이지 않게.
+    // 주소에 필터가 아직 없으면 위 effect가 먼저 채운다(replace) — 그 전에 쌓으면 둘이 엇갈려 표시가 사라진다.
+    if (!onKanjiPage || !urlView || handledSearchKey.current === location.key) return;
+    handledSearchKey.current = location.key;
+    if (inSearchEntry || !useKanjiSearch.getState().query.trim()) return;
+    if (navigationType === "POP") {
+      useKanjiSearch.getState().setQuery("");
+    } else {
+      // PUSH, 또는 들어오자마자 필터를 채운 REPLACE.
+      // 탭·링크로 들어왔는데 남은 검색이 있다 — 그 밑에 검색 전 페이지가 있도록 칸을 하나 쌓는다.
+      navigate(
+        { search: location.search },
+        { state: { ...(location.state as Record<string, unknown> | null), kanjiSearch: true } }
+      );
+    }
+  }, [onKanjiPage, urlView, location.key, location.search, location.state, inSearchEntry, navigationType, navigate]);
+
+  function changeSearch(next: string) {
+    const had = searchQuery.trim() !== "";
+    const has = next.trim() !== "";
+    setSearchQuery(next);
+    if (!had && has && !inSearchEntry) {
+      navigate(
+        { search: location.search },
+        { state: { ...(location.state as Record<string, unknown> | null), kanjiSearch: true } }
+      );
+    } else if (had && !has && inSearchEntry) {
+      // 지우면 쌓았던 칸을 되돌린다 — 안 그러면 뒤로가기 한 번이 아무 일도 안 하는 칸이 남는다.
+      navigate(-1);
+    }
+  }
+
   function openKanji(k: KanjiEntry) {
     // 패널은 열고 닫는 게 아니라 고르는 것이다 — 기록을 쌓으면 뒤로가기가 고른 글자들을 한 칸씩 되감는다.
-    if (isWide) setSearchParams(withKanji(k.kanji), { replace: true });
-    else setSearchParams(withKanji(k.kanji), { state: { kanjiSheet: 1 } });
+    if (isWide) setSearchParams(withKanji(k.kanji), { replace: true, state: searchState() });
+    else setSearchParams(withKanji(k.kanji), { state: searchState({ kanjiSheet: 1 }) });
   }
 
   function closeKanji() {
@@ -138,7 +186,7 @@ function KanjiPage() {
   // 순간(level은 바뀌었는데 주소의 글자는 아직 옛 급수인 한 렌더)에 옛 급수로 도로 되돌린다(실제로 그랬다).
   const syncedChar = useRef<string | null>(null);
   useEffect(() => {
-    if (!isWide || !selected || syncedChar.current === selected.kanji) return;
+    if (!onKanjiPage || !isWide || !selected || syncedChar.current === selected.kanji) return;
     syncedChar.current = selected.kanji;
     // 검색 결과는 급수를 가로지른다 — 결과를 누를 때마다 급수 탭이 따라 바뀌면 검색을 지웠을 때 엉뚱한 급수가 남는다.
     if (useKanjiSearch.getState().query.trim()) return;
@@ -152,7 +200,7 @@ function KanjiPage() {
       { search: `?${kanjiViewSearch({ ...current, level: selected.jlptLevel }, params.get("k"))}` },
       { replace: true, state: window.history.state?.usr ?? null }
     );
-  }, [isWide, selected, navigate]);
+  }, [onKanjiPage, isWide, selected, navigate]);
 
   // 테스트를 열 때마다 문제를 새로 섞고 싶어서, "테스트" 버튼을 누를 때마다
   // quizSessionId를 올려 KanjiQuizSheet 내부 컴포넌트를 리마운트시키는 트리거로 쓴다.
@@ -229,7 +277,7 @@ function KanjiPage() {
   // 다른 급수의 글자면 넓은 화면은 위 effect가 격자 급수를 맞춘다.
   // 부수(亻·艹…)도 같은 `?k=`로 연다 — 앱 한자가 아니면 시트·패널이 부수 상세를 그린다.
   function jumpToKanji(char: string) {
-    setSearchParams(withKanji(char), { state: isWide ? null : { kanjiSheet: sheetDepth + 1 } });
+    setSearchParams(withKanji(char), { state: searchState(isWide ? null : { kanjiSheet: sheetDepth + 1 }) });
   }
 
   function moveTo(next: KanjiEntry) {
@@ -339,9 +387,9 @@ function KanjiPage() {
           // type="search"면 브라우저가 지우기 버튼을 하나 더 그린다(아래 ✕와 둘이 된다).
           type="text"
           value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
+          onChange={(e) => changeSearch(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Escape") setSearchQuery("");
+            if (e.key === "Escape") changeSearch("");
           }}
           placeholder="한자·읽기·뜻·번호 (国, コク, 나라, 3)"
           aria-label="한자 검색"
@@ -350,7 +398,7 @@ function KanjiPage() {
         />
         {searchQuery && (
           <button
-            onClick={() => setSearchQuery("")}
+            onClick={() => changeSearch("")}
             aria-label="검색어 지우기"
             className="absolute top-1/2 right-2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-gray-400 hover:bg-gray-100"
           >
