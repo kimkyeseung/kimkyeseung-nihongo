@@ -10,6 +10,13 @@ export type ChangelogDay = { date: string; items: ChangeItem[] };
 
 export const CHANGELOG: ChangelogDay[] = [
   {
+    date: "2026-12-08",
+    items: [
+      { kind: "new", text: "한자 페이지에서 한자를 검색할 수 있어요 — 글자(国), 읽기(コク·くに·koku), 뜻(나라·country), 한자음(국), 번호(사용 빈도 순위), 획수(8획)로 모든 급수에서 찾아요." },
+      { kind: "improve", text: "한자 상세에 획수와 사용 빈도 순위가 보여요." },
+    ],
+  },
+  {
     date: "2026-12-07",
     items: [
       { kind: "new", text: "설정 페이지가 생겼어요(헤더의 ⚙️) — 강조색 6가지, 한국어·일본어 글꼴, 화면 모드, 단어장의 외운 단어 기준과 졸업 횟수를 고를 수 있어요." },

@@ -6,6 +6,7 @@ cd "$(dirname "$0")"
 
 node build-dictionary.mjs
 node build-kanji.mjs
+node build-kanji-meanings.mjs
 node build-kanjivg.mjs
 node build-kana-words.mjs
 node build-kanji-relations.mjs

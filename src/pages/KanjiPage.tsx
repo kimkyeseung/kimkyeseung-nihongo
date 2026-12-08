@@ -1,10 +1,12 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { getKanjiByLevel, getKanjiEntry } from "../lib/kanji";
+import { getKanjiByLevel, getKanjiEntry, kanjiList } from "../lib/kanji";
+import { searchKanji, type KoreanKanjiMeanings } from "../lib/kanjiSearch";
+import koreanMeanings from "../data/kanji-ko-meanings.json";
 import { useKanjiProgressStore } from "../stores/kanjiProgressStore";
 import { useShallow } from "zustand/react/shallow";
-import { useKanjiView } from "../stores/pageStateStore";
+import { useKanjiSearch, useKanjiView } from "../stores/pageStateStore";
 import {
   kanjiViewSearch,
   parseKanjiViewParams,
@@ -103,6 +105,17 @@ function KanjiPage() {
   // 눌러 볼 수 있고 ←/→로 넘긴다. 좁은 화면은 예전 그대로다.
   const isWide = useMediaQuery(WIDE_SCREEN_QUERY);
 
+  // **검색**(글자·읽기·뜻·한자음·빈도 순위·획수 — `kanjiSearch.ts`). 검색어가 있으면 격자는 급수·라벨·학습 상태
+  // 필터를 넘어 모든 급수에서 찾은 결과를 보여주고, 이전·다음도 그 결과 안에서 넘긴다.
+  const searchQuery = useKanjiSearch((s) => s.query);
+  const setSearchQuery = useKanjiSearch((s) => s.setQuery);
+  const searchResults = useMemo(
+    () =>
+      searchQuery.trim() ? searchKanji(searchQuery, kanjiList, koreanMeanings as KoreanKanjiMeanings) : null,
+    [searchQuery]
+  );
+  const searching = searchResults !== null;
+
   function openKanji(k: KanjiEntry) {
     // 패널은 열고 닫는 게 아니라 고르는 것이다 — 기록을 쌓으면 뒤로가기가 고른 글자들을 한 칸씩 되감는다.
     if (isWide) setSearchParams(withKanji(k.kanji), { replace: true });
@@ -127,6 +140,8 @@ function KanjiPage() {
   useEffect(() => {
     if (!isWide || !selected || syncedChar.current === selected.kanji) return;
     syncedChar.current = selected.kanji;
+    // 검색 결과는 급수를 가로지른다 — 결과를 누를 때마다 급수 탭이 따라 바뀌면 검색을 지웠을 때 엉뚱한 급수가 남는다.
+    if (useKanjiSearch.getState().query.trim()) return;
     // 주소가 기준이다 — 이 한 칸의 급수만 고친다(replace). 주소에 필터가 아직 없으면 채우는 effect가 먼저 돈다.
     const params = new URLSearchParams(window.location.search);
     const current = parseKanjiViewParams(params) ?? useKanjiView.getState();
@@ -163,18 +178,20 @@ function KanjiPage() {
   // 넘기기의 기준 목록이기도 해서 memo로 묶는다(아래 navMemo가 참조로 비교한다).
   const visibleKanji = useMemo(
     () =>
-      activeFilter === "unlearned"
+      searchResults
+        ? searchResults
+        : activeFilter === "unlearned"
         ? unlearnedKanji
         : activeFilter === "learned"
           ? scopeKanji.filter((k) => learnedSet.has(k.kanji))
           : scopeKanji,
-    [activeFilter, unlearnedKanji, scopeKanji, learnedSet]
+    [searchResults, activeFilter, unlearnedKanji, scopeKanji, learnedSet]
   );
 
   // 패널은 비어 있으면 안 된다. 고른 글자가 없으면 지금 격자의 첫 글자를 보여준다.
   // 고른 글자가 필터에서 빠져도(미완료만 보다가 학습 완료로 표시, 라벨을 뗌) 그대로 둔다 — 보던 글자가 사라지면 안 된다.
   const panelEntry =
-    selected && (scopeAll || selected.jlptLevel === level)
+    selected && (searching || scopeAll || selected.jlptLevel === level)
       ? selected
       : (visibleKanji[0] ?? levelKanji[0] ?? null);
   const shownEntry = isWide ? panelEntry : selected;
@@ -184,7 +201,7 @@ function KanjiPage() {
   // **필터가 걸려 있으면 이전·다음은 격자에 보이는 목록 그대로 넘긴다**(사용자 요청 — 라벨·학습 상태 필터 둘 다).
   // 보는 중에 그 글자가 목록에서 빠지면(라벨을 뗐다) 빠지기 전 목록의 자리로 옆 글자를 잡는다 — 그래서 "그 글자가
   // 들어 있던 마지막 목록"을 기억해 둔다(렌더 중 파생 state). 필터 밖의 글자(관계 칩·주소로 엶)는 예전처럼 급수 전체.
-  const filtering = labelFilter !== null || activeFilter !== "all";
+  const filtering = searching || labelFilter !== null || activeFilter !== "all";
   const [navMemo, setNavMemo] = useState<{ char: string; list: KanjiEntry[] } | null>(null);
   if (
     filtering &&
@@ -240,9 +257,9 @@ function KanjiPage() {
         filteredWindow.prev,
         filteredWindow.next,
         `${filteredWindow.index >= 0 ? filteredWindow.index + 1 : "–"} / ${filteredWindow.total}${
-          labelFilter ? ` ${labelStyle(labelFilter).shape}` : ""
+          searching ? " 🔍" : labelFilter ? ` ${labelStyle(labelFilter).shape}` : ""
         }`,
-        labelFilter ? labelStyle(labelFilter).shape : undefined
+        searching ? "🔍" : labelFilter ? labelStyle(labelFilter).shape : undefined
       )
     : selectedIndex >= 0
       ? navFrom(siblings[selectedIndex - 1], siblings[selectedIndex + 1], `${selectedIndex + 1} / ${siblings.length}`)
@@ -312,6 +329,44 @@ function KanjiPage() {
       onManage={() => setLabelsOpen(true)}
     />
   );
+  const searchBox = (
+    <div className={isWide ? "" : "mt-3"}>
+      <div className="relative">
+        <span aria-hidden className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-gray-400">
+          🔍
+        </span>
+        <input
+          // type="search"면 브라우저가 지우기 버튼을 하나 더 그린다(아래 ✕와 둘이 된다).
+          type="text"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setSearchQuery("");
+          }}
+          placeholder="한자·읽기·뜻·번호 (国, コク, 나라, 3)"
+          aria-label="한자 검색"
+          enterKeyHint="search"
+          className="font-mixed w-full rounded-2xl border-2 border-gray-100 bg-white py-2.5 pr-10 pl-10 outline-none focus:border-primary"
+        />
+        {searchQuery && (
+          <button
+            onClick={() => setSearchQuery("")}
+            aria-label="검색어 지우기"
+            className="absolute top-1/2 right-2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-gray-400 hover:bg-gray-100"
+          >
+            ✕
+          </button>
+        )}
+      </div>
+      {searching && (
+        <p className="mt-2 text-sm text-gray-500">
+          모든 급수에서 <span className="text-primary">{searchResults.length}</span>자 찾았어요
+          {/^\s*[#＃]?[0-9０-９]+\s*(번|위)?\s*$/.test(searchQuery) && " · 번호는 사용 빈도 순위예요"}
+        </p>
+      )}
+    </div>
+  );
+
   const scopeName = scopeAll ? "모든 급수" : level;
   const labelTitle = labelFilter ? `${labelStyle(labelFilter).shape} ${labelName(labelFilter, labelNames)}` : null;
 
@@ -325,15 +380,20 @@ function KanjiPage() {
       ) : (
         <>
           <h2 className="text-xl text-primary">漢 한자 공부</h2>
-          {levelTabs}
-          {labelBar}
-          {statusTabs("mt-3")}
-          <div className="mt-3 flex items-center justify-between gap-2">
-            <p className="text-sm text-gray-400">
-              {learnedCount} / {scopeKanji.length}자 학습 완료
-            </p>
-            {quizButton("px-4 py-1.5 text-sm")}
-          </div>
+          {searchBox}
+          {!searching && (
+            <>
+              {levelTabs}
+              {labelBar}
+              {statusTabs("mt-3")}
+              <div className="mt-3 flex items-center justify-between gap-2">
+                <p className="text-sm text-gray-400">
+                  {learnedCount} / {scopeKanji.length}자 학습 완료
+                </p>
+                {quizButton("px-4 py-1.5 text-sm")}
+              </div>
+            </>
+          )}
         </>
       )}
 
@@ -341,7 +401,8 @@ function KanjiPage() {
         <div className="min-w-0">
           {/* 진도·테스트는 격자 위 도구줄에 둔다. 패널 아래 카드로 두었더니 900px 창에서 상세 카드가
               절반 높이로 줄어 음독·훈독부터 스크롤해야 했다 — 패널은 상세 하나만 담는다. */}
-          {isWide && (
+          {isWide && searchBox}
+          {isWide && !searching && (
             <>
               {labelBar}
               {/* 넓은 화면이라도 lg 초입(1024px)에는 격자 칸이 330px 남짓이라, 테스트 버튼과 한 줄이면 세 칸이
@@ -368,7 +429,12 @@ function KanjiPage() {
           )}
 
           {visibleKanji.length === 0 ? (
-            labelFilter && scopeKanji.length === 0 ? (
+            searching ? (
+              <div className="mt-10 text-center text-gray-400">
+                <p>찾는 한자가 없어요.</p>
+                <p className="mt-1 text-xs">한자(国)·읽기(コク, くに)·뜻(나라, country)·한자음(국)·번호(3)·획수(8획)로 찾을 수 있어요.</p>
+              </div>
+            ) : labelFilter && scopeKanji.length === 0 ? (
               <div className="mt-10 text-center text-gray-400">
                 <p>
                   {scopeAll
@@ -425,7 +491,7 @@ function KanjiPage() {
                     <LabelMarks kanji={k.kanji} />
                     <span className="font-ja text-3xl leading-none">{k.kanji}</span>
                     {/* 넓은 화면은 한국 한자음을 같이 — 훑어보며 아는 글자를 가려낼 단서다. */}
-                    {isWide && k.koreanReading[0] && (
+                    {(isWide || searching) && k.koreanReading[0] && (
                       <span className="mt-1 text-[11px] text-gray-400">{k.koreanReading[0]}</span>
                     )}
                   </motion.button>

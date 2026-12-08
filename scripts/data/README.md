@@ -16,6 +16,7 @@ bash scripts/data/build-all.sh  # .cache/ 를 가공해 src/data/*.json 생성
 ```bash
 node scripts/data/build-dictionary.mjs
 node scripts/data/build-kanji.mjs
+node scripts/data/build-kanji-meanings.mjs   # build-dictionary.mjs·build-kanji.mjs 이후 (두 JSON 참조)
 node scripts/data/build-kanjivg.mjs   # build-kanji.mjs 이후에 실행할 것 (kanji.json 참조)
 node scripts/data/build-kanji-relations.mjs   # build-kanjivg.mjs 이후 (kanjivg.json + 원본 XML + kanjidic2-en.json 참조)
 ```
@@ -100,6 +101,13 @@ type KanjiVgData = Record<string, string[]>; // 한자 -> path d 문자열 배�
 모든 path는 KanjiVG 표준 캔버스 `viewBox="0 0 109 109"` 기준이다. 프론트엔드에서
 `<path d={d} />`를 배열 순서대로(또는 stroke-dasharray 애니메이션으로 하나씩) 그리면
 필순 애니메이션을 구현할 수 있다.
+
+### `kanji-ko-meanings.json` — 한자 검색용 한국어 뜻
+
+`{ "国": ["나라", "고국", "고향"], ... }`. KANJIDIC2에는 한국어 뜻이 없어서(한자음 `korean_h`뿐) `build-kanji-meanings.mjs`가
+`dictionary.json`에서 **그 한자 한 글자로 된 단어(国 くに)와 한자 하나 + 오쿠리가나 단어(食べる)**의 한국어 뜻풀이를 모은다
+(흔한 단어 → 낮은 급수 순, 단어당 뜻 2개, 한자당 6토막, 8자 이하). 출처는 `dictionary.json`의 한국어 뜻과 같다(한국어 위키낱말사전).
+2,135자 중 737자에만 있다. 단어의 뜻이지 한자의 훈(訓)이 아니라서 **검색에만 쓰고 화면에 "한자의 뜻"으로 보여주지 않는다.**
 
 ### `kanji-relations.json` — 비슷하게 생긴 한자 · 부품 관계
 

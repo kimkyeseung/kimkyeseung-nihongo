@@ -352,6 +352,17 @@ export function KanjiDetail({
         </div>
 
         <p className="mt-3 text-gray-600">{entry.meaning.join(", ")}</p>
+        {/* 한자 검색의 「번호」가 이 빈도 순위다 — 어디에도 안 보이면 번호로 찾을 수가 없다. */}
+        {(entry.strokeCount || entry.frequency) && (
+          <p className="mt-1 text-xs text-gray-400">
+            {[
+              entry.strokeCount && `${entry.strokeCount}획`,
+              entry.frequency && `사용 빈도 ${entry.frequency}위`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        )}
 
         {onSelectChar && (
           // 데이터(70KB)를 받는 동안은 비워 둔다 — 아래 활용 단어가 먼저 보여도 된다.

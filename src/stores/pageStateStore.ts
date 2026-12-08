@@ -193,6 +193,12 @@ export const useDictionaryView = create<DictionaryView>((set) => ({
   setPanelWordId: (panelWordId) => set({ panelWordId }),
 }));
 
+/** 한자 페이지의 검색어 — 메모리 전용(사전 검색어와 같은 판단: 탭 이동엔 남고 새로고침하면 비운다). */
+export const useKanjiSearch = create<{ query: string; setQuery: (query: string) => void }>((set) => ({
+  query: "",
+  setQuery: (query) => set({ query }),
+}));
+
 interface WritingDraft {
   /** 입력창에 쓰던 문장 (첨삭 전이라도 유지한다) */
   input: string;

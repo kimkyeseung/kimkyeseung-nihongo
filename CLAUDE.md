@@ -76,6 +76,9 @@ WebGPU에서 돌리는 Gemma 4. Chrome 전용 앱이 아니다("AI 안내 흐름
     "비슷한 한자"로 뜨거나 同/向 같은 진짜 쌍이 빠져도 화면은 그럴듯하다. 고르는 기준값은 빌드 스크립트에 있다.
     부수(`kanji-radicals.json`)도 같은 파일 — 소리 부품(侖)이 "부수"로 뜨거나 들어간 한자가 부품 칸과 어긋나도 조용하다.
 
+  - 한자 검색(`kanjiSearch`의 `searchKanji`) — 순서가 틀리면 「국」에 国이 뒤로 밀리거나 「sun」에 寸(すん)이 먼저 뜬다.
+    번호는 KANJIDIC2 사용 빈도 순위다(국=3위). 한국어 뜻은 `kanji-ko-meanings.json`(사전에서 뽑은 검색 전용 데이터).
+
   - 학습 달력(`studyCalendar`) — 날짜를 UTC로 자르거나 달 경계에서 이웃 날을 문자열로 따지면
     달력이 하루씩 밀리거나 연속 기록이 끊겨 보인다. 화면은 그럴듯하다.
 
@@ -369,7 +372,7 @@ src/lib/           정적 데이터 조회 헬퍼(kanji.ts, kanjivg.ts, dictiona
                      grammarPatterns.test.ts · kanaPronunciation.test.ts · speechRecognition.test.ts · kanaPhonemes.test.ts · srs.test.ts ·
                      teacherPractice.test.ts · backup.test.ts · verbConjugation.test.ts ·
                      conjugationDrill.test.ts · weakReview.test.ts · weakReviewQuiz.test.ts ·
-                     sentenceReview.test.ts · kanjiWriting.test.ts · kanjiRelations.test.ts(부수 포함) · studyCalendar.test.ts ·
+                     sentenceReview.test.ts · kanjiWriting.test.ts · kanjiSearch.test.ts · kanjiRelations.test.ts(부수 포함) · studyCalendar.test.ts ·
                      teacherCommands.test.ts · unitCheck.test.ts · appViewport.test.ts ·
                      chatHistory.test.ts · teacherPrompts.test.ts · modelReadings.test.ts · japaneseVoices.test.ts ·
                      levelTestBank.test.ts · levelTest/(adaptive·result·questions·run·history·comment).test.ts · chunkError.test.ts ·
@@ -1984,6 +1987,11 @@ index.html의 viewport에 `interactive-widget=resizes-content`도 넣었다(Andr
 싶어지면 dictionary.ts도 kanjivg.ts와 같은 방식으로 바꿀 것.
 
 ## 한자 페이지 구현 노트
+- **한자 검색**(`kanjiSearch.ts`, 사용자 요청): 격자 위 검색창. 글자·음독/훈독(가나·로마자)·한국어 뜻·영어 뜻·한국 한자음·
+  **번호(= KANJIDIC2 사용 빈도 순위 — 상세에 「사용 빈도 n위」로 보인다)**·「8획」. 검색어가 있으면 급수·라벨·학습 상태 필터를 넘어
+  모든 급수에서 찾고, 그 동안 필터 줄은 숨기며 이전·다음도 결과 안에서 넘긴다. 결과를 눌러도 넓은 화면의 급수 탭을 따라 바꾸지 않는다.
+  검색어는 메모리 전용(`useKanjiSearch`). 한글은 한자음이 뜻보다 먼저다(「물」→ 物, 水). 한국어 뜻은 KANJIDIC2에 없어서
+  `kanji-ko-meanings.json`(사전의 한 글자·오쿠리가나 단어 뜻, 737자)을 쓴다 — **검색 전용이고 화면에 한자의 뜻으로 보여주지 말 것.**
 - **넓은 화면(lg 이상)은 "격자 + 상세 패널" 2단이다**(오십음도와 같은 틀). 모바일을 그대로 늘리면 6열 칸이
   150px 넘게 커져 N5 80자도 화면 서너 개였고, 상세는 모달이라 열고 닫기의 반복이었다. 지금은 격자가
   `auto-fill`로 약 80px 칸(한국 한자음 같이 표시) + 전체/미완료/학습 완료 필터(`useKanjiView.filter`, persist) +
