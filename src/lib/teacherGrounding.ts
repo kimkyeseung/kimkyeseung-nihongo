@@ -25,6 +25,7 @@ import { findGrammarInSentence } from "./grammarPatterns";
 import { getKanjiEntry } from "./kanji";
 import { translatePos } from "./posTags";
 import { lookupWord, segmentSentenceIntoWords } from "./sentenceWords";
+import { formatHun } from "./kanjiHun";
 import { VERB_FORM_LABEL, conjugateVerb, type VerbForm } from "./verbConjugation";
 
 /** 일본어로 이어진 구간(가나·한자·장음·반복 부호·일본어 문장부호). */
@@ -263,7 +264,10 @@ function kanjiLine(literal: string): string | null {
   const parts = [`- ${literal} (한자)`];
   if (k.onyomi.length) parts.push(`음독 ${k.onyomi.slice(0, 2).join("·")}`);
   if (k.kunyomi.length) parts.push(`훈독 ${k.kunyomi.slice(0, 2).join("·")}`);
-  if (k.koreanReading.length) parts.push(`한국 한자음 ${k.koreanReading.slice(0, 2).join("·")}`);
+  const hun = formatHun(k.koreanMeaning, 2);
+  if (hun) parts.push(`훈음 ${hun}`);
+  else if (k.koreanReading.length) parts.push(`한국 한자음 ${k.koreanReading.slice(0, 2).join("·")}`);
+  if (k.koreanMeaning?.ja) parts.push(`일본어에서 주로 ${k.koreanMeaning.ja}`);
   if (k.meaning.length) parts.push(`뜻: ${k.meaning.slice(0, 2).join(", ")}`);
   return parts.join(" · ");
 }

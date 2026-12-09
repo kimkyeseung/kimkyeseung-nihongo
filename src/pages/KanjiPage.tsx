@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { useLocation, useNavigate, useNavigationType, useSearchParams } from "react-router-dom";
 import { getKanjiByLevel, getKanjiEntry, kanjiList } from "../lib/kanji";
 import { searchKanji, type KoreanKanjiMeanings } from "../lib/kanjiSearch";
+import { shortKoreanLabel } from "../lib/kanjiHun";
 import koreanMeanings from "../data/kanji-ko-meanings.json";
 import { useKanjiProgressStore } from "../stores/kanjiProgressStore";
 import { useShallow } from "zustand/react/shallow";
@@ -538,9 +539,9 @@ function KanjiPage() {
                     )}
                     <LabelMarks kanji={k.kanji} />
                     <span className="font-ja text-3xl leading-none">{k.kanji}</span>
-                    {/* 넓은 화면은 한국 한자음을 같이 — 훑어보며 아는 글자를 가려낼 단서다. */}
-                    {(isWide || searching) && k.koreanReading[0] && (
-                      <span className="mt-1 text-[11px] text-gray-400">{k.koreanReading[0]}</span>
+                    {/* 넓은 화면은 훈음(없으면 한국 한자음)을 같이 — 훑어보며 아는 글자를 가려낼 단서다. */}
+                    {(isWide || searching) && shortKoreanLabel(k) && (
+                      <span className="mt-1 max-w-full truncate px-1 text-[11px] text-gray-400">{shortKoreanLabel(k)}</span>
                     )}
                   </motion.button>
                 );

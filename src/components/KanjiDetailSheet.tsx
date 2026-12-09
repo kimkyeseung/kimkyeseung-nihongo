@@ -19,6 +19,7 @@ import { useScrollLock } from "../hooks/useScrollLock";
 import { useKanjiLearnedToggle } from "../hooks/useKanjiLearnedToggle";
 
 import { swipeDirection } from "../lib/swipe";
+import { formatHun } from "../lib/kanjiHun";
 
 /** 따라 쓰기 칸 크기 — 옆 버튼 줄을 그 칸의 세로 가운데에 맞추려고 여기서 정해 넘긴다. */
 const WRITING_PAD_SIZE = 240;
@@ -346,8 +347,12 @@ export function KanjiDetail({
             <p className="font-ja text-lg">{entry.kunyomi.join("、") || "-"}</p>
           </div>
           <div className="col-span-2">
-            <p className="text-gray-400">한국 한자음</p>
-            <p className="text-lg">{entry.koreanReading.join("、") || "-"}</p>
+            {/* 훈음(손으로 쓴 데이터, N5~N3)이 있으면 그걸 — 음도 그 안에 들어 있다. */}
+            <p className="text-gray-400">{entry.koreanMeaning ? "훈음" : "한국 한자음"}</p>
+            <p className="text-lg">{formatHun(entry.koreanMeaning) ?? (entry.koreanReading.join("、") || "-")}</p>
+            {entry.koreanMeaning?.ja && (
+              <p className="mt-0.5 text-sm text-gray-600">일본어에서는 주로 「{entry.koreanMeaning.ja}」</p>
+            )}
           </div>
         </div>
 

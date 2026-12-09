@@ -63,12 +63,14 @@ function searchByReading(list: KanjiEntry[], kana: string, offset = 0): Scored[]
   return out;
 }
 
-/** 한글: 한국 한자음(국)이 먼저, 그다음 한국어 뜻(나라). */
+/** 한글: 한국 한자음(국)이 먼저, 그다음 훈(나라 — 훈음이 있는 글자), 그다음 한국어 뜻 토막. */
 function searchKorean(list: KanjiEntry[], query: string, meanings: KoreanKanjiMeanings): Scored[] {
   const out: Scored[] = [];
   for (const entry of list) {
     let score: number | null = null;
     if (entry.koreanReading.includes(query)) score = 0;
+    // 훈(물 → 水)은 단어에서 뽑은 뜻 토막보다 그 한자의 뜻에 가깝다 — 한자음 바로 뒤.
+    if (score === null && entry.koreanMeaning?.hun.some(([meaning]) => meaning === query)) score = 0.5;
     const tokens = meanings[entry.kanji] ?? [];
     const index = tokens.indexOf(query);
     // 앞쪽 뜻일수록 그 한자의 대표 뜻이다(빌드가 흔한 단어부터 담는다).

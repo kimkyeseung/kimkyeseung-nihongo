@@ -1,8 +1,14 @@
 import kanjiData from "../data/kanji.json";
-import type { KanjiEntry } from "../types/kanji";
+import kanjiHun from "../data/kanji-hun.json";
+import type { KanjiEntry, KanjiHun } from "../types/kanji";
 import type { JlptLevel } from "../types/jlpt";
 
-export const kanjiList = kanjiData as KanjiEntry[];
+const hunByChar = kanjiHun as unknown as Record<string, KanjiHun>;
+
+// 훈음은 kanji.json(빌드 산출물)과 따로 둔 손 데이터라 여기서 붙인다 — 빌드를 다시 돌려도 사라지지 않게.
+export const kanjiList: KanjiEntry[] = (kanjiData as KanjiEntry[]).map((k) =>
+  hunByChar[k.kanji] ? { ...k, koreanMeaning: hunByChar[k.kanji] } : k
+);
 
 const kanjiByChar = new Map(kanjiList.map((k) => [k.kanji, k]));
 

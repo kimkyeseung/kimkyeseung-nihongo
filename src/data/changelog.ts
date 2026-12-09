@@ -10,6 +10,13 @@ export type ChangelogDay = { date: string; items: ChangeItem[] };
 
 export const CHANGELOG: ChangelogDay[] = [
   {
+    date: "2026-12-09",
+    items: [
+      { kind: "new", text: "N5~N3 한자에 한국어 훈음이 생겼어요(水 → 물 수). 한자 상세에 보이고, 町(동네)·娘(딸)처럼 일본어에서 뜻이 다른 글자는 「일본어에서는 주로」로 따로 알려줘요." },
+      { kind: "improve", text: "한자 검색에서 훈으로도 찾아요 — 「고양이」로 猫, 「물」로 水." },
+    ],
+  },
+  {
     date: "2026-12-08",
     items: [
       { kind: "new", text: "한자 페이지에서 한자를 검색할 수 있어요 — 글자(国), 읽기(コク·くに·koku), 뜻(나라·country), 한자음(국), 번호(사용 빈도 순위), 획수(8획)로 모든 급수에서 찾아요." },
