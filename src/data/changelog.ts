@@ -12,7 +12,7 @@ export const CHANGELOG: ChangelogDay[] = [
   {
     date: "2026-12-11",
     items: [
-      { kind: "improve", text: "N2 한자에도 한국어 훈음이 생겼어요(党 → 무리 당, 担 → 멜 담). 한자 검색에서 훈으로도 찾아요." },
+      { kind: "improve", text: "N2·N1 한자에도 한국어 훈음이 생겨 모든 한자에 훈음이 보여요(党 → 무리 당, 枠 → 벚나무 화 · 일본어에서는 테·틀). 한자 검색에서 훈으로도 찾아요." },
     ],
   },
   {

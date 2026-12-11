@@ -153,9 +153,8 @@ function AboutPage() {
       {/* 한자 훈음도 직접 정리한 자료 — README·scripts/data/README.md에도 같은 내용이 있다. 바꾸면 셋 다. */}
       <h3 className="mt-6 text-sm font-bold text-gray-500">한자 훈음</h3>
       <p className="mt-2 rounded-2xl border-2 border-gray-100 bg-white p-3 text-sm text-gray-500">
-        N5~N2 한자의 훈음(水 → 물 수)과 「일본어에서는 주로」 메모는 직접 정리했습니다. 음은 KANJIDIC2의 한국
-        한자음과 맞춰 보았고, 한국어 위키낱말사전(CC BY-SA)의 훈과 대조했습니다. N1 한자는 아직 한국 한자음만
-        보여줍니다.
+        앱의 한자 2,135자 전부의 훈음(水 → 물 수)과 「일본어에서는 주로」 메모는 직접 정리했습니다. 음은 KANJIDIC2의 한국
+        한자음과 맞춰 보았고, 한국어 위키낱말사전(CC BY-SA)의 훈과 대조했습니다.
       </p>
 
       <p className="mt-4 rounded-2xl bg-gray-50 p-3 text-xs text-gray-400">
