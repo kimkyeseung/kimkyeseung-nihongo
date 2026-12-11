@@ -10,6 +10,12 @@ export type ChangelogDay = { date: string; items: ChangeItem[] };
 
 export const CHANGELOG: ChangelogDay[] = [
   {
+    date: "2026-12-11",
+    items: [
+      { kind: "improve", text: "N2 한자에도 한국어 훈음이 생겼어요(党 → 무리 당, 担 → 멜 담). 한자 검색에서 훈으로도 찾아요." },
+    ],
+  },
+  {
     date: "2026-12-09",
     items: [
       { kind: "new", text: "N5~N3 한자에 한국어 훈음이 생겼어요(水 → 물 수). 한자 상세에 보이고, 町(동네)·娘(딸)처럼 일본어에서 뜻이 다른 글자는 「일본어에서는 주로」로 따로 알려줘요." },

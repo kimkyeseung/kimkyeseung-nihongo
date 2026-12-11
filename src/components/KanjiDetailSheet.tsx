@@ -347,7 +347,7 @@ export function KanjiDetail({
             <p className="font-ja text-lg">{entry.kunyomi.join("、") || "-"}</p>
           </div>
           <div className="col-span-2">
-            {/* 훈음(손으로 쓴 데이터, N5~N3)이 있으면 그걸 — 음도 그 안에 들어 있다. */}
+            {/* 훈음(손으로 쓴 데이터, N5~N2)이 있으면 그걸 — 음도 그 안에 들어 있다. */}
             <p className="text-gray-400">{entry.koreanMeaning ? "훈음" : "한국 한자음"}</p>
             <p className="text-lg">{formatHun(entry.koreanMeaning) ?? (entry.koreanReading.join("、") || "-")}</p>
             {entry.koreanMeaning?.ja && (
