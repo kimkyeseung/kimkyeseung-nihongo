@@ -7,6 +7,8 @@ import LoadingMascot from "./LoadingMascot";
 import QuestionPrompt from "./QuestionPrompt";
 import { choiceFont } from "../lib/levelTest/questions";
 import { useScrollLock } from "../hooks/useScrollLock";
+import { getKanjiEntry } from "../lib/kanji";
+import { formatHun } from "../lib/kanjiHun";
 import { findLevel, findUnit, loadCurriculum } from "../lib/curriculum";
 import { loadLevelTestData } from "../lib/levelTest/loadData";
 import type { LevelTestData } from "../lib/levelTest/run";
@@ -45,7 +47,11 @@ function Explanation({ q }: { q: UnitCheckQuestion }) {
       return (
         <p className="font-mixed text-gray-700">
           <span className="font-ja">{q.word.word}</span> <span className="font-ja text-gray-400">{q.word.reading}</span> —{" "}
-          <span className="font-ja">{q.kanji}</span> → <span className="font-ja">{answer}</span>
+          <span className="font-ja">{q.kanji}</span>
+          {formatHun(getKanjiEntry(q.kanji)?.koreanMeaning, 1) && (
+            <span className="text-xs text-gray-400"> {formatHun(getKanjiEntry(q.kanji)?.koreanMeaning, 1)}</span>
+          )}{" "}
+          → <span className="font-ja">{answer}</span>
         </p>
       );
     case "vocab":

@@ -18,6 +18,7 @@ import { useGamificationStore } from "../stores/gamificationStore";
 import { recordStudyEvent } from "../stores/learnerMemoryStore";
 import type { KanjiEntry } from "../types/kanji";
 import { useScrollLock } from "../hooks/useScrollLock";
+import { formatHun } from "../lib/kanjiHun";
 
 const PRIMARY_SHADOW = { ["--btn-shadow" as string]: "var(--color-primary-dark)" };
 
@@ -162,7 +163,10 @@ function WeakReviewSheet({ targets, onClose }: { targets: ReviewTargets; onClose
                 )}
             </div>
             <p className="mt-2 text-center text-sm text-gray-400">
-              {current.kind === "kanji" ? "이 한자의 읽기는?" : "이 단어의 뜻은?"}
+              {current.kind === "kanji"
+                ? // 답을 고른 뒤에는 같은 자리에 훈음을(한자 퀴즈와 같다).
+                  (selected !== null && formatHun(current.question.kanji.koreanMeaning, 2)) || "이 한자의 읽기는?"
+                : "이 단어의 뜻은?"}
             </p>
 
             <div className="mt-4 flex flex-col gap-2">
@@ -211,7 +215,11 @@ function MissedRow({ q }: { q: ReviewQuestion }) {
     <li className="rounded-2xl border-2 border-gray-100 px-4 py-2 text-sm">
       {q.kind === "kanji" ? (
         <p className="font-ja text-gray-700">
-          {q.question.kanji.kanji} <span className="text-primary">→ {answer}</span>
+          {q.question.kanji.kanji}
+          {formatHun(q.question.kanji.koreanMeaning, 1) && (
+            <span className="font-mixed text-xs text-gray-400"> {formatHun(q.question.kanji.koreanMeaning, 1)}</span>
+          )}{" "}
+          <span className="text-primary">→ {answer}</span>
         </p>
       ) : (
         <p className="font-mixed text-gray-700">

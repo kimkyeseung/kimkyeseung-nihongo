@@ -1,4 +1,5 @@
 import { getKanjiEntry } from "../lib/kanji";
+import { shortKoreanLabel } from "../lib/kanjiHun";
 import type { KanjiRadicalsData } from "../lib/kanjiRelations";
 import { useKanjiLabelStore } from "../stores/kanjiLabelStore";
 import { LabelDots } from "./KanjiLabels";
@@ -26,7 +27,8 @@ export function CharChip({
   const entry = getKanjiEntry(char);
   const radical = entry ? undefined : radicals[char];
   if (!entry && !radical) return null;
-  const reading = entry ? entry.koreanReading[0] : radical?.k;
+  // 한자는 첫 훈음(目 눈 목 / 日 날 일 — 비슷한 한자를 뜻으로 가른다), 부수는 한국 한자음.
+  const reading = entry ? shortKoreanLabel(entry) : radical?.k;
   // ✓가 붙으면 칩이 넓어지므로 오른쪽 여백을 4px 줄인다.
   const done = entry !== undefined && learned.includes(char);
   return (

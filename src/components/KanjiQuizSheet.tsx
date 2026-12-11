@@ -8,6 +8,7 @@ import { recordStudyEvent } from "../stores/learnerMemoryStore";
 import { XP_REWARDS } from "../lib/xpRewards";
 import type { KanjiEntry } from "../types/kanji";
 import { useScrollLock } from "../hooks/useScrollLock";
+import { formatHun } from "../lib/kanjiHun";
 
 // pool(학습 미완료 한자 목록)이 같아도 "테스트" 버튼을 누를 때마다 새로 섞인 문제를
 // 원하므로, KanjiPage에서 열 때마다 바뀌는 key로 이 컴포넌트 자체를 리마운트시켜
@@ -118,7 +119,10 @@ function QuizContent({ pool, onClose }: { pool: KanjiEntry[]; onClose: () => voi
             <div className="mt-2 flex justify-center">
               <span className="font-ja text-6xl">{current.kanji.kanji}</span>
             </div>
-            <p className="mt-1 text-center text-sm text-gray-400">이 한자의 읽기는?</p>
+            {/* 답을 고른 뒤에는 같은 자리에 훈음을 — 읽기와 뜻을 같이 남긴다(묻는 건 읽기라 풀기 전엔 안 보인다). */}
+            <p className={`mt-1 text-center text-sm ${selected !== null ? "font-bold text-gray-600" : "text-gray-400"}`}>
+              {selected !== null ? (formatHun(current.kanji.koreanMeaning, 2) ?? "이 한자의 읽기는?") : "이 한자의 읽기는?"}
+            </p>
 
             <div className="mt-4 flex flex-col gap-2">
               {current.choices.map((choice, choiceIndex) => {

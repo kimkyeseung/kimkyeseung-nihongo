@@ -19,7 +19,7 @@ import { useScrollLock } from "../hooks/useScrollLock";
 import { useKanjiLearnedToggle } from "../hooks/useKanjiLearnedToggle";
 
 import { swipeDirection } from "../lib/swipe";
-import { formatHun } from "../lib/kanjiHun";
+import { formatHun, shortKoreanLabel } from "../lib/kanjiHun";
 
 /** 따라 쓰기 칸 크기 — 옆 버튼 줄을 그 칸의 세로 가운데에 맞추려고 여기서 정해 넘긴다. */
 const WRITING_PAD_SIZE = 240;
@@ -459,8 +459,8 @@ export function KanjiDetail({
                         </span>
                       )}
                     </span>
-                    {side.koreanReading[0] && (
-                      <span className="truncate text-sm font-bold text-gray-700">{side.koreanReading[0]}</span>
+                    {shortKoreanLabel(side) && (
+                      <span className="truncate text-sm font-bold text-gray-700">{shortKoreanLabel(side)}</span>
                     )}
                   </span>
                 </button>

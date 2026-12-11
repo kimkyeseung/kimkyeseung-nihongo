@@ -1,4 +1,4 @@
-// 한자의 한국어 훈음(水 → 물 수) — `src/data/kanji-hun.json`(손으로 쓴 데이터, N5~N3).
+// 한자의 한국어 훈음(水 → 물 수) — `src/data/kanji-hun.json`(손으로 쓴 데이터, 앱 한자 전부).
 // 순수 함수만 둔다(데이터는 kanji.ts가 KanjiEntry에 붙인다).
 import type { KanjiEntry, KanjiHun } from "../types/kanji";
 
