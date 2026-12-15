@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { katakanaToHiragana, koreanTokens, levelLabel, scoreKorean, searchDictionary } from "./dictionary";
+import { dictionary, katakanaToHiragana, koreanTokens, levelLabel, scoreKorean, searchDictionary } from "./dictionary";
 
 /**
  * 한글 검색은 "조용히 나빠지는" 기능이다 — 결과가 0건이 되는 게 아니라 **순서만 엉망이 되어서**,
@@ -101,5 +101,60 @@ describe("searchDictionary (가나·급수 외 단어)", () => {
   it("katakanaToHiragana는 짝이 없는 글자를 그대로 둔다", () => {
     expect(katakanaToHiragana("テーブル")).toBe("てーぶる");
     expect(katakanaToHiragana("abc 建物")).toBe("abc 建物");
+  });
+});
+
+/**
+ * 생성된 사전(dictionary.json)의 급수·한국어 뜻. 규칙은 scripts/data/dictionaryRules.mjs(+ 그 테스트)에 있고,
+ * 여기서는 다시 빌드한 결과가 그 규칙대로 나왔는지 대표 단어로 본다 — 옛 스크립트로 다시 만들거나 원본이
+ * 바뀌어도 콘솔은 조용하고, 段々이 N1·「계단, 층계」로 돌아간다(사용자 보고로 찾았다).
+ */
+describe("사전 데이터 — 급수·한국어 뜻", () => {
+  const find = (word: string, reading?: string) =>
+    dictionary.find((e) => e.word === word && (reading === undefined || e.reading === reading));
+
+  it("段々(だんだん)은 N5이고 첫 뜻이 「점점」이다", () => {
+    const e = find("段々");
+    expect(e?.jlptLevel).toBe("N5");
+    expect(e?.koreanMeaning?.[0]).toBe("점점");
+  });
+
+  it("산인 사투리 だんだん(고맙다)은 급수가 없고 감탄사 뜻만 있다", () => {
+    const e = dictionary.find((x) => x.word === "だんだん" && x.pos.includes("int"));
+    expect(e?.jlptLevel).toBeNull();
+    expect(e?.koreanMeaning).toHaveLength(1);
+    expect(e?.koreanMeaning?.[0]).toContain("산인");
+  });
+
+  it("보통 가나로 쓰는 기초 단어가 N1로 나오지 않는다", () => {
+    for (const [word, reading] of [
+      ["貴方", "あなた"],
+      ["沢山", "たくさん"],
+      ["美味しい", "おいしい"],
+      ["何時も", "いつも"],
+      ["一寸", "ちょっと"],
+    ]) {
+      expect(find(word, reading)?.jlptLevel, word).toBe("N5");
+    }
+  });
+
+  it("가나 동음이의어 때문에 받은 급수가 없다 — 堂·動이 「どう」로 N5였다", () => {
+    expect(find("堂", "どう")?.jlptLevel).toBeNull();
+    expect(find("動", "どう")?.jlptLevel).toBeNull();
+  });
+
+  it("동음이의어의 뜻이 붙지 않는다 — 掬う에 「구하다」, 側에 「메밀국수」", () => {
+    expect(find("掬う")?.koreanMeaning ?? []).not.toContain("구하다");
+    expect(find("側", "そば")?.koreanMeaning ?? []).not.toContain("메밀국수");
+  });
+
+  it("조사의 첫 뜻은 조사 뜻이다 — は의 첫 뜻이 「가나 중에서 は행의 1번째 문자」였다", () => {
+    expect(find("は")?.koreanMeaning?.[0]).toContain("~은(는)");
+  });
+
+  it("글자·한자음 설명이 뜻으로 남아 있지 않다", () => {
+    const junk = /^어간의 하나$|^다음 단어를 만듦$|상용한자 표[내외] ?음훈|행의 .*(문자|글자)$/;
+    const bad = dictionary.filter((e) => e.koreanMeaning?.some((g) => junk.test(g))).map((e) => e.word);
+    expect(bad).toEqual([]);
   });
 });

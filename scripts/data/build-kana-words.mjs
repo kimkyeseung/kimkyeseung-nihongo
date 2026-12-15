@@ -130,11 +130,13 @@ function toEntry(word) {
 function main() {
   // 급수 단어만 쓴다. 사전에는 급수 없는 흔한 단어(jlptLevel: null)도 들어 있는데, 대표 단어는
   // "초급 학습자가 먼저 만날 단어"라 급수 단어로 충분하고, 고르는 규칙도 급수 단어로 맞춘 것이다.
-  const dictionary = JSON.parse(
-    fs.readFileSync(path.join(OUT_DIR, "dictionary.json"), "utf-8")
-  ).filter((entry) => entry.jlptLevel);
+  const allWords = JSON.parse(fs.readFileSync(path.join(OUT_DIR, "dictionary.json"), "utf-8"));
+  const dictionary = allWords.filter((entry) => entry.jlptLevel);
   const byId = new Map(dictionary.map((entry) => [entry.id, entry]));
-  const usable = dictionary.filter((entry) => entry.meaning);
+  // 보통 가나로 쓰는 단어(沢山·駄目 — JMDict uk)는 대표 단어로 고르지 않는다. 이 화면은 표기를 한자로
+  // 그리는데, 일본에서는 가나로 쓰는 말이라 학습자가 안 쓰는 표기를 외우게 된다(headword.ts와 같은 이유).
+  // 급수를 바로잡기 전에는 이 단어들이 N1로 잘못 매겨져 있어서 어차피 뒤로 밀려 안 뽑혔다.
+  const usable = dictionary.filter((entry) => entry.meaning && !entry.usuallyKana);
 
   const result = {};
   let missing = 0;
@@ -185,7 +187,10 @@ function main() {
   const count = Object.keys(result).length;
   console.log(`kana-words.json: ${count}자 (둘 다 못 찾은 글자 ${missing}자)`);
 
-  const homophones = buildHomophones(dictionary, cells);
+  // 동음어 표는 급수와 상관없다 — 인식기가 돌려주는 한자(医·胃)는 급수 단어가 아니어도 그 소리다.
+  // 급수 단어만 봤을 때는 원본의 엉뚱한 급수(医 N2 — 「い」 목록 탓)에 기대고 있어서, 급수를 바로잡자
+  // い의 동음어가 20개에서 2개로 줄었다.
+  const homophones = buildHomophones(allWords, cells);
   fs.writeFileSync(path.join(OUT_DIR, "kana-homophones.json"), JSON.stringify(homophones));
   console.log(`kana-homophones.json: ${Object.keys(homophones).length}자`);
 }
