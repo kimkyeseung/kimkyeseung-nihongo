@@ -3,6 +3,7 @@ import { createBrowserRouter, Navigate, useParams } from "react-router-dom";
 import Layout from "./components/Layout";
 import RouteError from "./components/RouteError";
 import { wordPath } from "./lib/wordLink";
+import { levelFromHubSlug } from "./lib/kanjiSeo";
 // 대문은 앱의 첫 화면이라 lazy로 나누면 오히려 청크 왕복이 한 번 더 생긴다. 대신 이 페이지가
 // 쓰는 큰 데이터는 전부 preloadAssets.ts의 동적 import 뒤에 있어서 진입 청크는 그대로 가볍다.
 import HomePage from "./pages/HomePage";
@@ -41,6 +42,19 @@ function LegacyWordRedirect() {
   return <Navigate to={id ? wordPath(id) : "/dictionary"} replace />;
 }
 
+/**
+ * 검색엔진용 한자 페이지(`/kanji/水`, 급수 목록 `/kanji/jlpt-n5`)에서 앱이 뜨면 한자 페이지로 잇는다. 그 주소의
+ * 정적 HTML은 빌드 때 scripts/seo가 만들고(본문은 앱이 뜨며 지워진다), 앱 안의 한자 화면은 `?k=`·`?lv=`로 돈다 —
+ * 같은 화면을 두 벌 두지 않으려고 넘긴다. 서비스워커가 깔린 브라우저는 이 주소에도 캐시된 index.html을 내주므로
+ * 정적 HTML 없이 바로 여기로 온다. 앱에 없는 글자면 한자 페이지가 그냥 목록을 보여준다.
+ */
+function KanjiLandingRedirect() {
+  const { slug = "" } = useParams<{ slug: string }>();
+  const level = levelFromHubSlug(slug);
+  const params = new URLSearchParams(level ? { lv: level } : { k: slug });
+  return <Navigate to={`/kanji?${params}`} replace />;
+}
+
 export const router = createBrowserRouter([
   // 대문(`/`)은 헤더·하단 네비게이션이 없는 전체 화면이라 Layout 밖에 둔다.
   { path: "/", element: <HomePage />, errorElement: <RouteError /> },
@@ -64,6 +78,7 @@ export const router = createBrowserRouter([
           { path: "dictionary/:id", element: <LegacyWordRedirect /> },
           { path: "wordbook", element: <WordbookPage /> },
           { path: "kanji", element: <KanjiPage /> },
+          { path: "kanji/:slug", element: <KanjiLandingRedirect /> },
           { path: "writing", element: <WritingPage /> },
           { path: "teacher", element: <TeacherPage /> },
           { path: "memory", element: <MemoryPage /> },

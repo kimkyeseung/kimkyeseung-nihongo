@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { kanjiSeoPages } from './scripts/seo/plugin.ts'
 
 /**
  * 발음 인식 시험(`/lab/asr`)용 모델 파일을 **개발 서버에서만** `/lab-models/*`로 내보낸다.
@@ -32,6 +33,8 @@ export default defineConfig({
     labModels(),
     react(),
     tailwindcss(),
+    // 검색엔진용 한자 페이지(`/kanji/水`)·sitemap.xml·robots.txt를 빌드 끝에 dist에 쓴다(scripts/seo/plugin.ts).
+    kanjiSeoPages(),
     VitePWA({
       // 강제 새로고침이 아니라 물어본다 — 회화/선생님 스트리밍 중이거나 2GB Gemma 모델을
       // 받는 중에 배포가 화면을 갈아치우면 안 된다(PwaUpdatePrompt.tsx가 짝이다).
@@ -68,10 +71,15 @@ export default defineConfig({
         // 원칙을 지키려고 제외한다(CLAUDE.md "번들 최적화" 절과 같은 이유) — 대신 아래
         // runtimeCaching이 그 페이지를 처음 열 때 캐시에 넣는다. dictionary 청크(~7.7MB)는
         // 빼지 않으면 Workbox의 기본 프리캐시 용량 제한(2MB)에 걸려 빌드가 실패한다.
-        globIgnores: ['**/dictionary-*.js', '**/kanjivg-*.js', '**/kanji-*.js'],
+        // `kanji/**`는 검색엔진용 한자 페이지 2천여 개(scripts/seo) — 앱은 index.html 하나로 그 주소를 그리므로
+        // 미리 받을 이유가 없다. 넣으면 설치할 때 2천 개를 받는다.
+        globIgnores: ['**/dictionary-*.js', '**/kanjivg-*.js', '**/kanji-*.js', 'kanji/**'],
         // 오프라인 상태에서 /kanji 같은 경로로 직접 들어와도 캐시된 셸을 돌려주고
         // react-router가 이어받게 한다.
         navigateFallback: '/index.html',
+        // 파일로 있는 텍스트들은 앱 셸로 바꿔치지 않는다 — 서비스워커가 깔린 브라우저에서 주소창에 치면
+        // index.html이 나와 앱의 404 화면이 떴다.
+        navigateFallbackDenylist: [/^\/(robots\.txt|sitemap\.xml|ads\.txt)$/],
         runtimeCaching: [
           {
             // dictionary-*.js / kanjivg-*.js / kanji-*.js — 그 페이지를 실제로 한 번 열었을

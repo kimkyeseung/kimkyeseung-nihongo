@@ -10,6 +10,12 @@ export type ChangelogDay = { date: string; items: ChangeItem[] };
 
 export const CHANGELOG: ChangelogDay[] = [
   {
+    date: "2026-12-15",
+    items: [
+      { kind: "improve", text: "한자마다 주소가 생겼어요 — nihongo.kimkyeseung.com/kanji/水 처럼 열면 그 한자가 바로 열리고, JLPT 급수별 한자 목록(/kanji/jlpt-n5)도 있어요. 구글 검색에서도 찾을 수 있게 준비했어요." },
+    ],
+  },
+  {
     date: "2026-12-11",
     items: [
       { kind: "improve", text: "N2·N1 한자에도 한국어 훈음이 생겨 모든 한자에 훈음이 보여요(党 → 무리 당, 枠 → 벚나무 화 · 일본어에서는 테·틀). 한자 검색에서 훈으로도 찾아요. 비슷한 한자 칩·옆 한자 버튼·퀴즈 결과에도 훈음이 보여요." },

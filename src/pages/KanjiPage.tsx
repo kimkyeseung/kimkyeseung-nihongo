@@ -26,6 +26,8 @@ import type { KanjiEntry } from "../types/kanji";
 import LoadingMascot from "../components/LoadingMascot";
 import SegmentedTabs from "../components/SegmentedTabs";
 import { useMediaQuery, WIDE_SCREEN_QUERY } from "../hooks/useMediaQuery";
+import { useSeoHead } from "../hooks/useSeoHead";
+import { kanjiPagePath, kanjiPageTitle, levelHubPath, levelHubTitle } from "../lib/kanjiSeo";
 import { JLPT_LEVELS, type JlptLevel } from "../types/jlpt";
 
 /** 급수 탭의 "모든 급수"(라벨 필터가 켜졌을 때만 보인다). */
@@ -211,6 +213,12 @@ function KanjiPage() {
   const learnedSet = useMemo(() => new Set(learned), [learned]);
 
   const levelKanji = useMemo(() => getKanjiByLevel(level), [level]);
+  // 탭 제목·canonical을 검색엔진용 정적 페이지(`/kanji/水`·`/kanji/jlpt-n5`)와 같게 — 구글은 JS를 돌린 뒤의 제목을
+  // 쓴다(useSeoHead 주석). 떠나는 중에는(다음 페이지 주소를 보고 있다) 건드리지 않는다.
+  useSeoHead(
+    onKanjiPage ? (selected ? kanjiPageTitle(selected) : levelHubTitle(level, levelKanji.length)) : null,
+    onKanjiPage ? (selected ? kanjiPagePath(selected.kanji) : levelHubPath(level)) : null
+  );
   // 라벨 필터를 적용한 범위(급수 하나, 또는 모든 급수). 진도·테스트·학습 상태 필터가 전부 이걸 기준으로 센다.
   const scopeKanji = useMemo(() => {
     if (!labelFilter) return levelKanji;

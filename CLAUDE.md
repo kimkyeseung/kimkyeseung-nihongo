@@ -146,6 +146,9 @@ WebGPU에서 돌리는 Gemma 4. Chrome 전용 앱이 아니다("AI 안내 흐름
   - 설정값 검사(`appSettings`의 `sanitizeSettings`/`resolveLook`) — 백업 파일에서 돌아오는 값이라, 새면 CSS 변수·글꼴 주소에
     아무 문자열이 들어가거나 복습 기준이 0일이 되어 단어가 한꺼번에 졸업해도 화면은 조용하다.
 
+  - 검색엔진용 한자 페이지(`src/lib/kanjiSeo.ts` + `scripts/seo/kanjiPages.ts`) — 셸에서 제목·설명·`#root` 자리를
+    못 찾거나 주소 인코딩이 틀려도 빌드는 성공하고, 2천 쪽이 대문 제목·빈 본문으로 조용히 나가 구글에 그대로 올라간다.
+
   같은 성격의 코드를 만들면 여기에 테스트를 추가할 것.
   (`scriptPreference`, `kanjiQuiz`가 다음 후보다.)
 - React 컴포넌트 테스트는 아직 없다(jsdom·testing-library를 들이지 않았다).
@@ -325,6 +328,7 @@ src/hooks/         AI: useAiModel(페이지가 쓰는 유일한 창구) · useLa
                      useWordLink(단어 상세로 가는 링크 — 단어를 누르는 화면은 전부 이걸 쓴다),
                      useHistoryOverlay(주소에 안 싣는 시트를 방문 기록 한 칸으로 — 뒤로가기가 시트를 닫게),
                      useDebouncedValue, useAssetPreload,
+                     useSeoHead(탭 제목·canonical — 한자 페이지만, "검색엔진 최적화" 절),
                      useMediaQuery(넓은 화면에서 시트 대신 패널을 그릴지 — 오십음도)
 src/lib/           정적 데이터 조회 헬퍼(kanji.ts, kanjivg.ts, dictionary.ts, kanaWords.ts,
                      posTags.ts, sentenceWords.ts, srs.ts) +
@@ -385,7 +389,7 @@ src/lib/           정적 데이터 조회 헬퍼(kanji.ts, kanjivg.ts, dictiona
                      teacherCommands.test.ts · unitCheck.test.ts · appViewport.test.ts ·
                      chatHistory.test.ts · teacherPrompts.test.ts · modelReadings.test.ts · japaneseVoices.test.ts ·
                      levelTestBank.test.ts · levelTest/(adaptive·result·questions·run·history·comment).test.ts · chunkError.test.ts ·
-                     appSettings.test.ts · kanjiHun.test.ts
+                     appSettings.test.ts · kanjiHun.test.ts · kanjiSeo.test.ts(+ scripts/seo/kanjiPages.test.ts)
 src/stores/        Zustand 스토어:
                      kanjiProgressStore·wordbookStore·sentencebookStore(단어장의 문장 칸)·
                      recentSearchesStore·gamificationStore·
@@ -414,6 +418,8 @@ public/            favicon.svg(브랜드 마크 원본), hero.png(대문 그림 
 src/types/         WordEntry, KanjiEntry, JlptLevel, LanguageModel API 타입, opfs.ts(move 선언),
                      levelTest.ts(문제 은행·진단 상태·결과 타입)
 scripts/data/      src/data/*.json을 만드는 다운로드·가공 스크립트 (완료, scripts/data/README.md 참고)
+scripts/seo/       빌드 끝에 검색엔진용 한자 페이지·sitemap.xml·robots.txt를 dist에 쓰는 Vite 플러그인
+                     (plugin.ts — 파일 쓰기, kanjiPages.ts — 순수 함수) — "검색엔진 최적화" 절 참고
 ```
 
 하단 네비게이션 경로: `/gojuon` · `/dictionary` · `/kanji` ·
@@ -2405,6 +2411,39 @@ index.html의 viewport에 `interactive-widget=resizes-content`도 넣었다(Andr
   새 점수대를 추가할 때마다 경계가 어긋난다(예전엔 common에 +5점을 얹고 있었다).
 - 오십음도의 `kana-words.json`에도 같은 한국어 뜻이 실린다(`build-kana-words.mjs`).
 
+## 검색엔진 최적화 (`/kanji/水` 정적 페이지 — `scripts/seo` / `kanjiSeo.ts`) 구현 노트
+- 앱은 JS로만 그리는 SPA라 한자 정보가 HTML에 없었다(구글은 JS를 늦게·들쭉날쭉 돌리고, 네이버는 거의 안 돌린다).
+  그래서 `npm run build` 끝에 `kanjiSeoPages()`(vite.config.ts) 플러그인이 dist에 정적 HTML을 쓴다:
+  한자 2,135쪽(`dist/kanji/水/index.html` → 주소 `/kanji/水`), 급수 목록 다섯(`/kanji/jlpt-n5`), `sitemap.xml`, `robots.txt`.
+  내용은 전부 정적 데이터(KANJIDIC2·KanjiVG·사전·훈음)다 — LLM 글 없음. 운영 주소는 `SITE_ORIGIN`(nihongo.kimkyeseung.com — vercel.app은
+  이리로 넘어온다) 한 곳이다.
+- **한 쪽은 빌드된 index.html 그대로에** 제목·description·og를 바꾸고 canonical·JSON-LD(DefinedTerm·BreadcrumbList)·본문 CSS를 붙이고,
+  `#root` 안에 본문(훈음·음독·훈독·획순 칸·활용 단어·관련 한자·앞뒤 한자·출처)을 넣은 것이다. 그래서 앱 스크립트가 그대로 돌고,
+  React가 `#root`를 지우며 뜨면 `kanji/:slug` 라우트가 `/kanji?k=水`(급수 목록은 `?lv=N5`)로 넘긴다 — 한자 화면을 두 벌 두지 않는다.
+  서비스워커가 깔린 브라우저는 이 주소에도 캐시된 index.html을 내주므로 정적 본문 없이 바로 앱으로 온다(의도한 것).
+  - 셸에서 찾는 자리(`<title>`, `meta name="description"`, `og:title`, `og:description`, `</head>`, `<div id="root"></div>`)는 **꼭 한 번씩
+    있어야 하고, 못 찾으면 빌드가 멈춘다** — index.html의 그 줄들 모양(속성 순서·따옴표)을 바꾸면 여기도 볼 것.
+  - **index.html에 canonical을 넣지 말 것.** 그 파일은 모든 앱 주소에 나가므로 구글이 모든 페이지를 대문의 사본으로 본다.
+  - 본문 CSS는 Tailwind 클래스가 아니라 인라인 `<style>`(`SEO_CSS`)이다 — 스캔에 안 잡히면 조용히 맨 글자가 된다. 색은 앱의 CSS 변수를
+    읽어 다크 모드·강조색을 따라간다.
+  - 획순 칸은 "1~i획" 묶음을 앞 묶음 + i획으로 쌓아(`<g id="seo-c{i}">`) 칸마다 `<use>` 셋이다. 칸마다 획을 하나씩 가리키면 획 수의
+    제곱으로 커져 2천 쪽이 43MB였다(지금 36MB, gzip 12MB — 셸 5.5KB가 가장 크다).
+  - 데이터 출처(CC BY-SA)를 본문 맨 아래 한 줄로 적고 /about으로 잇는다 — 세 곳의 출처 목록을 바꾸면 `ATTRIBUTION`도 볼 것.
+- **앱도 같은 제목을 쓴다**(`useSeoHead` — 한자 페이지에서만). 구글은 JS를 돌린 뒤의 제목을 쓰므로 `?k=水`면 `kanjiPageTitle`, 아니면
+  `levelHubTitle`, canonical도 같은 `/kanji/水`·`/kanji/jlpt-n5`로 단다. 떠나면 "김계승 일본어"로 돌리고 canonical을 지운다 — 안 그러면
+  사전 탭에서도 탭 제목이 「水」였다. 제목·설명을 고칠 때는 `kanjiSeo.ts` 한 곳만(정적 페이지와 앱이 같이 바뀐다). `kanjiSeo.ts`에는
+  **import를 두지 말 것** — vite.config.ts(nodenext)도 읽어서 확장자 없는 import가 거기서 타입 오류다.
+- 주소: 글자는 인코딩한다(`/kanji/%E6%B0%B4` — sitemap `<loc>`은 ASCII여야 한다). 급수 목록이 `/kanji/jlpt-n5`인 건 한자 한 글자와
+  같은 자리라 겹치지 않는 모양이라서다(`levelFromHubSlug`). `vercel.json`의 `/kanji/:slug` → `/kanji/:slug/index.html` rewrite는
+  안전망이다 — Vercel이 슬래시 없는 주소에 폴더 index를 주면 파일이 먼저라 안 쓰이고, 안 주면 이게 받는다. `vite preview`는 끝에 `/`가
+  있어야(`/kanji/水/`) 정적 파일을 주니 로컬 확인은 슬래시를 붙일 것. 없는 글자(`/kanji/abc`)는 운영에서 404가 될 수 있다(괜찮다 — 앱은
+  이 주소로 링크하지 않는다).
+- PWA: `globIgnores`에 `kanji/**`(넣으면 설치할 때 2천 쪽을 받는다), `navigateFallbackDenylist`에 robots·sitemap·ads.txt.
+- **구글에 실제로 나오게 하는 건 사용자 몫이다**: Search Console에 도메인을 등록하고 `https://nihongo.kimkyeseung.com/sitemap.xml`을
+  제출한다(네이버는 서치어드바이저). 배포 뒤 `curl -s https://nihongo.kimkyeseung.com/kanji/%E6%B0%B4 | grep '<title>'`이 「水(물 수) — …」를
+  돌려주는지 볼 것 — 대문 제목이면 정적 파일이 안 나가는 것이다.
+- 남은 확인거리: 운영에서 위 curl(폴더 index와 비ASCII 파일 이름), Search Console의 "URL 검사"로 구글이 본 화면.
+
 ## 배포 (Vercel) — `vercel.json`을 지우지 말 것
 - Vercel에 정적 사이트로 올라간다(`@vercel/analytics`가 `App.tsx`에 붙어 있다). 빌드 결과물은
   `index.html` 하나 + `assets/`뿐이고, `/gojuon` 같은 경로는 **파일이 아니라 브라우저 안에서만
@@ -2414,6 +2453,7 @@ index.html의 viewport에 `interactive-widget=resizes-content`도 넣었다(Andr
   Vercel이 404**를 낸다(실제로 그랬다 — 앱의 404가 아니라 `content-type: text/plain`인 Vercel의
   정적 404다). 로컬에서는 `vite dev`도 `vite preview`도 알아서 index.html로 폴백하기 때문에
   **이 버그는 운영에서만 보인다** — 로컬에서 멀쩡하다고 넘어가지 말 것.
+- catch-all 앞에 `/kanji/:slug` rewrite가 하나 더 있다(검색엔진용 한자 페이지의 안전망 — "검색엔진 최적화" 절). 순서를 바꾸지 말 것.
 - 파일시스템이 rewrite보다 먼저라서 `/assets/*`·`/hero.png` 같은 실제 파일은 그대로 나간다.
   대신 없는 파일을 요청해도 404 대신 index.html(200)이 돌아온다 — SPA에서는 정상이다.
 - **`index.html`에 구글 애드센스 스크립트가 있다**(사용자가 main에 직접 넣었다). 순서는 **다크 모드 인라인 스크립트가
