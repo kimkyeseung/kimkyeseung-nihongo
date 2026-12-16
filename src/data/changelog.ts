@@ -10,6 +10,13 @@ export type ChangelogDay = { date: string; items: ChangeItem[] };
 
 export const CHANGELOG: ChangelogDay[] = [
   {
+    date: "2026-12-16",
+    items: [
+      { kind: "improve", text: "味와 和처럼 같은 부품을 좌우(또는 위아래)로 맞바꾼 한자도 「비슷하게 생긴 한자」에 나와요 — 柱/珠, 抹/材, 昆/皆 등." },
+      { kind: "improve", text: "部와 陪, 期와 棋, 救와 球처럼 같은 부분이 반대쪽에 붙은 한자도 「비슷하게 생긴 한자」에 나와요." },
+    ],
+  },
+  {
     date: "2026-12-15",
     items: [
       { kind: "improve", text: "한자마다 주소가 생겼어요 — nihongo.kimkyeseung.com/kanji/水 처럼 열면 그 한자가 바로 열리고, JLPT 급수별 한자 목록(/kanji/jlpt-n5)도 있어요. 구글 검색에서도 찾을 수 있게 준비했어요." },
