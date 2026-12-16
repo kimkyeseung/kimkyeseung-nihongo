@@ -1,7 +1,7 @@
 import type { WordEntry } from "../../types/dictionary";
 import type { KanjiEntry } from "../../types/kanji";
 import type { LevelTestBank } from "../../types/levelTest";
-import { buildVocabPool } from "./questions";
+import { buildVocabPool, type VocabPool } from "./questions";
 import type { LevelTestData } from "./run";
 
 // 진단에 필요한 데이터(사전 7.7MB · 한자 · 문제 은행)를 **동적 import**로 받는다. 페이지 청크에
@@ -30,4 +30,20 @@ export function loadLevelTestData(): Promise<LevelTestData> {
       throw error;
     });
   return pending;
+}
+
+let vocabPending: Promise<VocabPool> | null = null;
+
+/**
+ * 사전만 받아 급수별 어휘 후보를 만든다 — 대문 "오늘의 단어"(`wordOfDay.ts`)가 쓴다. 한자·문제 은행은
+ * 필요 없어서 `loadLevelTestData`와 따로 둔다(사전 청크는 같은 것이라 두 번 받지 않는다).
+ */
+export function loadVocabPool(): Promise<VocabPool> {
+  vocabPending ??= import("../../data/dictionary.json")
+    .then((dict) => buildVocabPool(dict.default as unknown as WordEntry[]))
+    .catch((error: unknown) => {
+      vocabPending = null;
+      throw error;
+    });
+  return vocabPending;
 }

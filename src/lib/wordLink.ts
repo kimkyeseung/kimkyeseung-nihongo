@@ -49,6 +49,8 @@ export function dictionaryPath(query: string, wordId?: string | null): string {
 
 /** 이 경로에서 단어를 눌렀다 — 어디로 돌아가야 하는가. 모르는 경로면 사전으로 보낸다. */
 export function originForPath(pathname: string): WordOrigin {
+  // 대문은 정확히 "/"일 때만이다 — 접두사로 비교하면 모든 경로가 걸린다. 오늘의 단어 카드가 대문에서 단어 상세로 간다.
+  if (pathname === "/") return { to: "/", label: "대문" };
   const found = ORIGIN_LABELS.find(([prefix]) => pathname.startsWith(prefix));
   return found ? { to: pathname, label: found[1] } : DEFAULT_ORIGIN;
 }

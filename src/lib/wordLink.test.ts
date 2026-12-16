@@ -34,8 +34,13 @@ describe("originForPath", () => {
     expect(originForPath("/word/abc123")).toEqual({ to: "/word/abc123", label: "이전 단어" });
   });
 
+  it("대문(오늘의 단어)에서 왔으면 대문으로 — 사전 탭이 그 단어를 기억하지도 않는다", () => {
+    expect(originForPath("/")).toEqual({ to: "/", label: "대문" });
+    expect(backLabel(originForPath("/"))).toBe("← 대문으로");
+    expect(planDictionaryTabMemory("/word/123", "/", null)).toBeNull();
+  });
+
   it("모르는 경로에서는 사전으로 보낸다", () => {
-    expect(originForPath("/")).toEqual({ to: "/dictionary", label: "사전" });
     expect(originForPath("/nope")).toEqual({ to: "/dictionary", label: "사전" });
   });
 });

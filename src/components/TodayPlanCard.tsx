@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { motion } from "framer-motion";
 import { Link, useNavigate } from "react-router-dom";
 import ProgressBar from "./ProgressBar";
@@ -9,6 +9,9 @@ import { useTeacherChatStore } from "../stores/teacherChatStore";
 import { useLevelTestStore } from "../stores/levelTestStore";
 import { latestRecord, shouldSuggestRetest } from "../lib/levelTest/history";
 import type { CurriculumLevelId } from "../types/curriculum";
+
+// 사전 후보를 만드는 코드(levelTest/questions)를 끌어오므로 따로 뗀다 — 대문은 진입 청크다.
+const WordOfDayCard = lazy(() => import("./WordOfDayCard"));
 
 /** 시작 단계를 고르는 칩. 급수 이름만으로는 어느 쪽인지 감이 안 와서 한 줄씩 붙였다. */
 const LEVEL_CHOICES: { level: CurriculumLevelId; label: string; hint: string }[] = [
@@ -163,6 +166,11 @@ function TodayPlanCard() {
           <ActionRow key={action.id} action={action} />
         ))}
       </div>
+      {/* 할 일 아래에 둔다 — 오늘의 단어는 덤이고, 위의 순서(복습 → 새 내용 → 연습)가 먼저다. */}
+      {/* 자리표시 높이는 WordOfDayCard의 BOX_CLASS와 같다(그 파일을 import하면 lazy로 뗀 의미가 없다). */}
+      <Suspense fallback={<div className="mt-3 min-h-45 rounded-2xl border-2 border-gray-100" />}>
+        <WordOfDayCard level={current?.level ?? null} />
+      </Suspense>
       {/* 마지막 진단이 90일 넘었으면 한 줄만 권한다 — 강요하지 않는다. */}
       {shouldSuggestRetest(lastDiagnosis, now) && (
         <Link to="/level" className="mt-3 block text-center text-xs text-info hover:underline">

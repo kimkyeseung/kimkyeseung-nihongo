@@ -157,6 +157,9 @@ WebGPU에서 돌리는 Gemma 4. Chrome 전용 앱이 아니다("AI 안내 흐름
   - 사전 빌드의 급수·한국어 뜻 규칙(`scripts/data/dictionaryRules.mjs` + 생성 결과는 `dictionary.test.ts`의 "사전 데이터") —
     틀려도 빌드는 성공하고 화면엔 그럴듯한 급수·뜻이 뜬다. 段々이 N1·「계단, 층계」로, あなた가 N1로 나왔다(사용자 보고).
 
+  - 오늘의 단어(`wordOfDay`) — 엉뚱한 급수의 단어, 매일 같은 단어, 단어장에 담자마자 바뀌는 단어가 떠도
+    콘솔은 조용하다. 실제 사전으로 고정했다.
+
   같은 성격의 코드를 만들면 여기에 테스트를 추가할 것.
   (`scriptPreference`, `kanjiQuiz`가 다음 후보다.)
 - React 컴포넌트 테스트는 아직 없다(jsdom·testing-library를 들이지 않았다).
@@ -292,7 +295,7 @@ src/components/    Layout(AnimatedOutlet로 페이지 전환, 상단바에 Gamif
                        GemmaDownloadBar(Layout 상주 — 받는 중에만 어느 페이지에서나 뜨는 띠) ·
                        ChromeLink
                      기억/진도: MemoryFactPrompt(선생님 입력창 위 "이걸 기억해둘까요?" 확인 칩) ·
-                       TodayPlanCard(대문 "오늘의 학습" — 시작 단계 묻기 + 추천 목록) ·
+                       TodayPlanCard(대문 "오늘의 학습" — 시작 단계 묻기 + 추천 목록 + WordOfDayCard(오늘의 단어, lazy)) ·
                        TeacherHistorySidebar(선생님 대화 기록 — 넓은 화면 붙박이/375px 서랍) ·
                        SentenceGrammar(문장에 든 커리큘럼 문형을 칩으로 — 인라인으로 펼침) ·
                        TeacherPracticeSheet(선생님 답변 끝 "연습해보기" — 네 유형 + AI 재확인 + 피드백) ·
@@ -375,7 +378,8 @@ src/lib/           정적 데이터 조회 헬퍼(kanji.ts, kanjivg.ts, dictiona
                      발음 게임: kanaPronunciation.ts(채점·출제) · speechRecognition.ts(음성 인식 창구)
                      커리큘럼: curriculum.ts(동적 import 조회) · curriculumProgress.ts(진도 계산) ·
                        grammarPatterns.ts(문장에서 문형 찾기) ·
-                       dailyPlan.ts(오늘의 추천 — 전부 순수 함수, LLM 안 씀)
+                       dailyPlan.ts(오늘의 추천 — 전부 순수 함수, LLM 안 씀) ·
+                       wordOfDay.ts(오늘의 단어 고르기 — 사전은 인자로)
                      학습자 기억: learnerMemoryDb.ts(IndexedDB — 이 앱의 유일한 사용처) ·
                        learnerProfile.ts(기록에서 취약/강점/수준을 결정적으로 계산) ·
                        weakReview.ts(다시 풀 약한 한자·단어 고르기) · weakReviewQuiz.ts(그 문제 만들기) ·
@@ -398,7 +402,7 @@ src/lib/           정적 데이터 조회 헬퍼(kanji.ts, kanjivg.ts, dictiona
                      chatHistory.test.ts · teacherPrompts.test.ts · modelReadings.test.ts · markdownPlugins.test.ts · japaneseVoices.test.ts ·
                      levelTestBank.test.ts · levelTest/(adaptive·result·questions·run·history·comment).test.ts · chunkError.test.ts ·
                      appSettings.test.ts · kanjiHun.test.ts · kanjiSeo.test.ts(+ scripts/seo/kanjiPages.test.ts) ·
-                     scripts/data/dictionaryRules.test.ts(사전 빌드 규칙)
+                     scripts/data/dictionaryRules.test.ts(사전 빌드 규칙) · wordOfDay.test.ts
 src/stores/        Zustand 스토어:
                      kanjiProgressStore·wordbookStore·sentencebookStore(단어장의 문장 칸)·
                      recentSearchesStore·gamificationStore·
@@ -1105,6 +1109,13 @@ scripts/seo/       빌드 끝에 검색엔진용 한자 페이지·sitemap.xml·
   돌아서, 대문에서 "문법 배우기"로 넘어온 질문이 **지금 단원이 뭔지 모르는 선생님에게** 가
   있었다. 나중에 스냅샷이 도착해도 소용없다 — 이미 만들어진 세션은 그때의 시스템 프롬프트를
   들고 있다. TeacherPage의 `memoryFresh` 플래그가 이걸 막는다.
+- **오늘의 단어**(`WordOfDayCard` / `wordOfDay.ts`): "오늘의 학습" 카드 끝(대문·선생님 `/today`)에 지금 단원
+  급수에서 하루 한 단어 — 발음·단어장에 담기(XP는 담길 때만)·단어 상세 링크. **LLM 없음** — 후보는 레벨 진단 어휘와
+  같은 `buildVocabPool`(「어간의 하나」 같은 뜻이 안 뜬다), 고르기는 날짜 산수다: 고정 시드로 섞은 순서에서
+  **오늘 전에** 단어장에 담은 단어를 빼고 날 수 번째. 오늘 담은 단어까지 빼면 담는 순간 카드의 단어가 바뀐다.
+  저장하는 것이 없다(같은 날·같은 단어장이면 늘 같은 단어). Pre-N5는 읽기가 짧은 히라가나인 N5 단어(히라가나로만
+  *쓰는* 후보는 4개뿐이었다), 커리큘럼을 끝냈으면 N1. 사전을 받아야 해서 `lazy()`로 연다(대문은 진입 청크).
+  단어 상세의 돌아가기가 "← 대문으로"가 되도록 `originForPath("/")`를 더했다.
 - `/curriculum`은 헤더가 아니라 대문 카드와 `/memory`에서 링크로 간다("페이지를 새로 추가할 때"
   참고). 헤더 제목에는 `truncate`+`whitespace-nowrap`을 걸어 두 줄로 접히지 않게 했다 —
   두 줄이 되면 헤더가 높아져 h-svh 레이아웃의 스크롤 영역이 줄어든다.
