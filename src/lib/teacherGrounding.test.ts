@@ -130,6 +130,96 @@ describe("buildTeacherGrounding", () => {
   });
 });
 
+describe("히라가나로만 쓴 문장 — 읽기로 찾는다", () => {
+  const words = (text: string) => japaneseRuns(text).flatMap((run) => findGroundingWords(run).words.map((w) => w.entry.word));
+
+  it("실제로 받은 질문: 띄어 쓴 히라가나의 낱말을 다 찾는다 — 모델이 おとしより를 「떨어져서」로 지어냈다", () => {
+    const g = ground("「おとしよりに ざせきを ゆずりました。すると、たいへん よろこんでくれました。」");
+    expect(g).toContain("- お年寄り (おとしより)");
+    expect(g).toContain("- 座席 (ざせき)");
+    expect(g).toContain("- 譲る (ゆずる)");
+    expect(g).toContain("문장 속 「ゆずりました」");
+    expect(g).toContain("- 大変 (たいへん)"); // 対辺(N1)도 같은 읽기지만 흔한 낱말은 大変 하나다
+    expect(g).toContain("- 喜ぶ (よろこぶ)"); // 부사 喜んで(기꺼이)가 아니라 喜ぶ의 て형
+    expect(g).not.toContain("기꺼이");
+  });
+
+  it("동음어가 갈리면 싣지 않는다", () => {
+    expect(words("きかいが こわれました")).not.toContain("機械");
+    expect(words("きかいが こわれました")).not.toContain("機会");
+    // あつかった는 扱う(あつかう)의 た형으로도, 暑い·熱い의 과거로도 읽힌다.
+    expect(words("きのうは あつかったです")).not.toContain("扱う");
+  });
+
+  it("낱말 + 조사가 다른 낱말의 읽기와 같으면 싣지 않는다 — かれは(彼は)가 枯葉로 잡혔다", () => {
+    expect(words("かれは がくせいです")).not.toContain("枯葉");
+    expect(words("かれは がくせいです")).toContain("学生");
+  });
+
+  it("붙여 쓴 글의 한가운데서는 읽기로 찾지 않는다 — にがくせい가 苦い로 잡혔다", () => {
+    const found = words("きょうしつにがくせいがいます");
+    expect(found).toContain("教室"); // 글의 첫머리는 찾는다
+    expect(found).not.toContain("苦い");
+    expect(words("しんせつなひとです")).not.toContain("刹那");
+  });
+
+  it("동사의 한가운데를 낱말로 자르지 않는다 — あいました가 合間(あいま) + した로 잡혔다", () => {
+    // 会う·合う·遭う 중 무엇인지 못 고르자 한 글자씩 줄여 あいま(합간)를 실었다.
+    expect(words("ともだちに あいました")).not.toContain("合間");
+    expect(words("えきで あいました")).not.toContain("合間");
+    expect(words("あいましょう")).not.toContain("合間");
+    // する 명사 뒤의 した·して는 그대로 받는다.
+    expect(words("ねぼうしたせいでちこくしました。")).toContain("寝坊");
+    expect(words("そつぎょうしていらい、あっていません。")).toContain("卒業");
+  });
+
+  it("가나로 쓴 来る가 앞 글자와 한 동사면 来る로 싣지 않는다 — いきました가 来る로 잡혔다", () => {
+    for (const q of ["ひとりで いきました", "せんせいに ききました", "えきまであるきました", "あさ おきました", "させていただきます", "歌いたくなかったのに"]) {
+      expect(words(q), q).not.toContain("来る");
+    }
+    for (const q of ["ともだちがきました", "日本にきました", "にほんに きました", "もってきました", "きて ください", "こない"]) {
+      expect(words(q), q).toContain("来る");
+    }
+    expect(words("できました")).toContain("出来る");
+  });
+
+  it("부사 初めて를 初める(そめる)로 되돌리지 않는다", () => {
+    expect(words("初めてみました")).toContain("初めて");
+    expect(words("初めてみました")).not.toContain("初める");
+    // 히라가나면 始める + みる로도, 初めて + 見る로도 읽혀서 싣지 않는다.
+    expect(words("はじめてみました")).not.toContain("始める");
+    // 부사와 동사의 한자가 같으면(喜んで·喜ぶ) 보조동사 앞은 동사다.
+    expect(words("喜んでいます")).toContain("喜ぶ");
+    expect(words("よろこんでいます")).toContain("喜ぶ");
+  });
+
+  it("보조동사 앞이 아니면 て형으로 몰지 않는다 — 喜んで手伝います의 喜んで는 부사", () => {
+    expect(words("喜んで手伝います")).toContain("喜んで");
+    expect(words("喜んでくれました")).toContain("喜ぶ");
+    expect(words("謹んでお祝い申し上げます")).not.toContain("慎む"); // お祝い의 お는 おく가 아니다
+  });
+
+  it("커리큘럼 예문의 히라가나 읽기에서 읽기로 찾은 한자 낱말은 한자 예문에도 있다", () => {
+    for (const level of curriculum.levels) {
+      for (const unit of level.units) {
+        for (const point of unit.grammarPoints) {
+          if (!point.exampleReading) continue;
+          for (const run of japaneseRuns(point.exampleReading)) {
+            for (const { entry, text } of findGroundingWords(run).words) {
+              // 가나로 쓰는 단어(uk)는 예전부터 표기 규칙으로 찾던 것이라 여기서 보지 않는다. 来る는 본다 —
+              // 「にほんへいきたいです」의 きた가 来る로 잡혔다. 한자 예문도 가나로 쓴 낱말(「もみじ」 → 紅葉)은
+              // 한자를 비교할 수 없다.
+              if (entry.usuallyKana || point.example.includes(text)) continue;
+              const kanji = [...entry.word].filter((ch) => /[㐀-鿿々]/.test(ch));
+              for (const ch of kanji) expect(point.example, `${point.exampleReading} → ${entry.word}`).toContain(ch);
+            }
+          }
+        }
+      }
+    }
+  });
+});
+
 describe("japaneseRuns", () => {
   it("한국어 질문 속 일본어 구간만 뽑는다", () => {
     expect(japaneseRuns("「どこにいたの？」 이 문장이 어떤 의미야?")).toEqual(["「どこにいたの？」"]);

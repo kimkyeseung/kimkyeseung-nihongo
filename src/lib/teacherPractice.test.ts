@@ -203,6 +203,47 @@ describe("parsePracticeProblems — 배열·고치기", () => {
     expect(parsePracticeProblems("유형: 배열\n질문: A\n조각: 何 / を / 食べます / か")).toHaveLength(1);
   });
 
+  it("문장 대신 만드는 법을 조각으로 낸 문제는 버린다 — 실제로 받은 문제", () => {
+    // 이어 붙이면 「喜ぶて形くれるました」. 순서를 바꾼 답까지 AI 재확인이 △로 인정했다.
+    const raw = "유형: 배열\n질문: '남이 나에게 호의로 기뻐해 주었다'는 의미를 나타내는 문장을 완성하세요.\n조각: 喜ぶ / て形 / くれる / ました";
+    expect(parsePracticeProblems(raw)).toEqual([]);
+    // 용어 없이 사전형만 늘어놓은 것도 같다.
+    expect(parsePracticeProblems("유형: 배열\n질문: A\n조각: 友達 / が / 喜ぶ / くれる / ました")).toEqual([]);
+    expect(parsePracticeProblems("유형: 배열\n질문: A\n조각: 友達 / が / 喜ぶ / て / くれました")).toEqual([]);
+    expect(parsePracticeProblems("유형: 배열\n질문: A\n조각: 毎日 / 本 / を / 読む / ます")).toEqual([]);
+    // 제대로 자른 조각은 살린다 — 활용한 어간 뒤의 ました, 形으로 끝나는 보통 낱말, 사전형 뒤의 다른 말.
+    expect(parsePracticeProblems("유형: 배열\n질문: A\n조각: 友達 / が / 喜んで / くれ / ました")).toHaveLength(1);
+    expect(parsePracticeProblems("유형: 배열\n질문: A\n조각: 妹 / に / 人形 / を / あげました")).toHaveLength(1);
+    expect(parsePracticeProblems("유형: 배열\n질문: A\n조각: 明日 / 雨 / が / 降る / でしょう")).toHaveLength(1);
+    expect(parsePracticeProblems("유형: 배열\n질문: A\n조각: 日本 / へ / 行く / ため / に / 勉強します")).toHaveLength(1);
+  });
+
+  it("형용사 く형·부사 뒤의 ない·て는 맞는 문장이다 — 高く / ない가 버려졌다", () => {
+    for (const pieces of [
+      "この / 本 / は / 高く / ない / です",
+      "お金 / は / もう / ない",
+      "時間 / が / 全く / ない",
+      "部屋 / が / 広く / て / 明るい",
+      "時間 / を / 上手に / 活用 / します", // 活用은 보통 낱말이다
+      "これ / は / 名詞 / です", // 배열 조각의 품사 이름은 문장 속 낱말일 수 있다
+    ]) {
+      expect(parsePracticeProblems(`유형: 배열\n질문: A\n조각: ${pieces}`), pieces).toHaveLength(1);
+    }
+  });
+
+  it("가타카나로 쓴 활용형 이름도 버린다 — 일본어 교재는 テ形·マス形으로 쓴다", () => {
+    expect(parsePracticeProblems("유형: 배열\n질문: A\n조각: 喜ん / テ形 / くれ / ました")).toEqual([]);
+    expect(parsePracticeProblems("유형: 배열\n질문: A\n조각: 毎日 / 本 / を / 読む / マス形")).toEqual([]);
+    expect(parsePracticeProblems("유형: 배열\n질문: A\n조각: 高い / イ形 / です")).toEqual([]);
+  });
+
+  it("빈칸 정답이 문법 용어면 버린다", () => {
+    expect(parsePracticeProblems("유형: 빈칸\n질문: 「기뻐해 주었다」 `喜ん＿＿くれました。`\n정답: て形")).toEqual([]);
+    expect(parsePracticeProblems("유형: 빈칸\n질문: 「기뻐해 주었다」 `喜ん＿＿くれました。`\n정답: テ形")).toEqual([]);
+    expect(parsePracticeProblems("유형: 빈칸\n질문: `食べる`는 `＿＿`입니다\n정답: 動詞")).toEqual([]);
+    expect(parsePracticeProblems("유형: 빈칸\n질문: 「기뻐해 주었다」 `喜ん＿＿くれました。`\n정답: で")).toHaveLength(1);
+  });
+
   it("고치기: 앞에 낱말 백틱이 있어도 문장을 고칠 대상으로 본다", () => {
     const [p] = parsePracticeProblems(
       "유형: 고치기\n질문: `だけ`를 바르게 써서 고치세요. `水をだけ飲みました。`\n정답: 水だけ飲みました。"
@@ -446,6 +487,17 @@ describe("시스템 프롬프트", () => {
     expect(looksLikePromptLeak(PROMPT_EXAMPLES, PRACTICE_LEAK_REFERENCE)).toBe(false);
     expect(looksLikePromptLeak(PRACTICE_SYSTEM_PROMPT, PRACTICE_LEAK_REFERENCE)).toBe(true);
     expect(looksLikePromptLeak("판정: 맞음\n이유: 표기만 다릅니다.", PRACTICE_JUDGE_LEAK_REFERENCE)).toBe(false);
+    // 새 판정 기준(문장이 안 되면 틀림)을 따른 정상 판정도 걸리면 안 된다.
+    expect(
+      looksLikePromptLeak(
+        "판정: 틀림\n이유: 이어 읽으면 일본어 문장이 되지 않고 문법 용어를 늘어놓은 것입니다.",
+        PRACTICE_JUDGE_LEAK_REFERENCE
+      )
+    ).toBe(false);
+    // 판정 기준 한 줄을 그대로 옮긴 이유도 정상이다 — 기준을 들어 말하는 게 이유다.
+    for (const line of PRACTICE_JUDGE_SYSTEM_PROMPT.split("\n").filter((l) => l.startsWith("- ") && l.endsWith("입니다."))) {
+      expect(looksLikePromptLeak(`판정: 틀림\n이유: ${line.slice(2)}`, PRACTICE_JUDGE_LEAK_REFERENCE), line).toBe(false);
+    }
     expect(looksLikePromptLeak(PRACTICE_JUDGE_SYSTEM_PROMPT, PRACTICE_JUDGE_LEAK_REFERENCE)).toBe(true);
   });
 

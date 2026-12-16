@@ -349,9 +349,11 @@ export function segmentSentenceIntoWords(text: string): SentenceSegment[] {
     if (inflected) {
       // 「読みました」처럼 표제어(読み)가 길게 잡히면 읽기가 같으니 그대로 둔다. 다만 入り(いり)·越し(ごし)처럼
       // 명사의 읽기가 동사와 다르면 동사를 쓴다 — 「入ります」가 いります로, 「お越し」가 おごし로 읽혔다.
+      // 보조동사(初める そめる — 咲き初める의 〜初める)는 낱말 첫머리의 동사가 아니다 — 「初めてです」가 そめ로 읽혔다.
       const matchedRuby = matchedEntry?.word === text.slice(i, i + matchedLen) ? matchedEntry.furigana : null;
       const differs =
         matchedLen > inflected.length &&
+        !inflected.entry.pos.includes("aux-v") &&
         !KANJI_CHAR.test(text[i + matchedLen] ?? "") && // 뒤에 한자가 이어지면 복합 명사다
         !!matchedRuby?.[0]?.rt &&
         matchedRuby[0].rt !== inflected.ruby[0]?.rt;

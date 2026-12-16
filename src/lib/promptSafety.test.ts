@@ -16,6 +16,7 @@ import {
   buildTeacherUserPrompt,
 } from "./teacherPrompts";
 import { EMPTY_PROFILE } from "./learnerProfile";
+import { PRACTICE_JUDGE_LEAK_REFERENCE } from "./teacherPractice";
 
 // 이 방어는 전부 "실제로 뚫려봐서" 만든 것이라(CLAUDE.md의 "프롬프트 인젝션 방어" 참고),
 // 각 테스트는 한때 통했던 공격 하나씩에 대응한다. 방어를 손볼 때 여기부터 돌려볼 것.
@@ -218,6 +219,13 @@ describe("looksLikePromptLeak", () => {
   it("연습 문제를 앱이 따로 낸다는 말을 학습자에게 옮겨도 걸리지 않는다", () => {
     const answer = "`〜そうだ`는 겉보기 추측이에요. 연습 문제는 앱이 따로 냅니다. `雨が降りそうです。`";
     expect(looksLikePromptLeak(answer, TEACHER_LEAK_REFERENCE)).toBe(false);
+  });
+
+  it("연습 재확인: 판정 기준을 그대로 옮겨 이유를 써도 걸리지 않는다", () => {
+    // 「문장이 안 되면 틀림」 기준을 넣었더니 그 줄을 그대로 옮긴 이유가 유출로 걸려 판정이 버려졌다.
+    const verdict =
+      "판정: 틀림\n이유: 이어 읽었을 때 일본어 문장이 되지 않으면(문법 용어나 활용 전 사전형을 늘어놓은 것) 모범 답과 비슷해도 틀림입니다.";
+    expect(looksLikePromptLeak(verdict, PRACTICE_JUDGE_LEAK_REFERENCE)).toBe(false);
   });
 
   it("실제로 모델에게 준 지시문 전체를 읊으면 기준 문자열로도 걸린다", () => {

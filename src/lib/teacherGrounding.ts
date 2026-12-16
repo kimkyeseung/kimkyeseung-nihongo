@@ -21,6 +21,7 @@
 
 import type { Curriculum } from "../types/curriculum";
 import type { WordEntry } from "../types/dictionary";
+import { dictionary } from "./dictionary";
 import { findGrammarInSentence } from "./grammarPatterns";
 import { getKanjiEntry } from "./kanji";
 import { translatePos } from "./posTags";
@@ -171,6 +172,135 @@ export function deinflect(text: string): WordEntry | null {
 type Found = { entry: WordEntry; text: string };
 
 /**
+ * 히라가나로만 쓴 낱말을 **읽기로** 찾는다 — 「おとしよりに ざせきを ゆずりました」처럼 입문자는 히라가나로
+ * 쓰는데, 분절의 읽기 색인은 보통 가나로 쓰는 단어(uk)만 담아서 お年寄り·座席·譲る를 못 찾았다. 참고가 비자
+ * 모델이 おとしより를 「떨어져서」로 지어냈다(실제로 보고받았다).
+ *
+ * 분절이 읽기 색인을 좁힌 이유(활용 어미·낱말 경계가 엉뚱한 낱말로 잡힌다)는 여기서 더 크다 — 처음 판을
+ * 커리큘럼 예문의 히라가나 읽기에 돌렸더니 「しんせつな」의 せつな가 刹那, 「にがくせい」의 にがく가 苦い,
+ * 「あつかった」가 扱う, 「かいてください」가 買い手, 「かれは」(彼は)가 枯葉로 잡혔다. 그래서 다 지킬 때만 싣는다:
+ * - **덩어리의 첫머리**에서만 찾는다 — 글의 처음, 띄어쓰기·문장부호 바로 뒤. 띄어 쓴 히라가나
+ *   (「おとしよりに ざせきを」)는 덩어리마다 낱말로 시작하지만, 붙여 쓴 글의 한가운데는 어디가 낱말의
+ *   시작인지 모른다.
+ * - **후보가 하나뿐일 때만** — 세 글자 이상이고, 그 읽기의 한자 낱말과 그렇게 되돌릴 수 있는 동사·형용사를
+ *   통틀어 하나(きかい = 機械·機会, あつかった = 扱う·暑い·熱い면 버린다). 흔한 낱말이 하나뿐이면 그쪽.
+ * - 낱말 뒤가 **조사·です·문장부호·끝**이다(활용형은 활용 어미까지 먹으니 그 뒤를 본다). 보조동사 앞의
+ *   て형(よろこんで + くれました)은 동사만 본다.
+ * - 끝 글자가 조사이고 그 앞까지가 낱말이면(かれ + は) 버린다.
+ * 테스트가 커리큘럼 예문의 히라가나 읽기에서 찾은 한자 낱말의 한자가 한자 예문에 있는지 본다(처음 판의 오답이
+ * 전부 여기서 걸렸다). 히라가나 읽기에서 찾는 낱말은 76개에서 138개가 됐다.
+ */
+const HIRAGANA_ONLY = /^[ぁ-ゖー]+$/;
+const MIN_READING_MATCH = 3;
+/** 덩어리의 첫머리 — 이 글자 바로 뒤에서만 읽기로 찾는다. */
+const CHUNK_BREAK = /[、。，．！？!?「」『』・〜～]/;
+/**
+ * 읽기로 찾은 낱말 바로 뒤에 와도 되는 것 — 조사·です·접속 조사·문장부호·끝. し는 접속 조사(たかいし)일 때만이다 —
+ * 「した·して·します·しょう」는 앞 글자와 한 동사라서, 「あいました」를 あいま + した로 읽어 合間(틈)을 실었다.
+ * する 명사(ねぼう + した, そつぎょう + して)만 그 앞에서 받는다(`SURU_NEXT`).
+ */
+const READING_FOLLOWER =
+  /^(?:$|[、。，．！？!?」』・]|は|が|を|に|へ|と|で|も|の|や|か|ね|よ|な|し(?![たてまょゃ])|け|だ|じゃ|まで|こと|ため|って)/;
+const SURU_NEXT = /^し[たてまょゃ]/;
+const isSuruNoun = (entry: WordEntry) => entry.pos.some((p) => p === "vs" || p === "vs-i" || p === "vs-s");
+
+let kanjiWordsByReading: Map<string, WordEntry[]> | null = null;
+
+/** 이 히라가나를 읽기로 가진 한자 표제어. 동음어를 세려고 uk·급수 외 단어까지 전부 담는다. */
+function kanjiWordsReadAs(reading: string): readonly WordEntry[] {
+  if (!kanjiWordsByReading) {
+    kanjiWordsByReading = new Map();
+    for (const entry of dictionary) {
+      if (!KANJI.test(entry.word) || entry.reading.length < 2) continue;
+      const list = kanjiWordsByReading.get(entry.reading);
+      if (list) list.push(entry);
+      else kanjiWordsByReading.set(entry.reading, [entry]);
+    }
+  }
+  return kanjiWordsByReading.get(reading) ?? [];
+}
+
+/** 히라가나 활용형을 읽기로 되돌린 후보 전부(규칙 여럿이 맞으면 전부 모은다 — 하나로 좁히지 않는다). */
+function deinflectByReading(text: string): WordEntry[] {
+  const found = new Map<string, WordEntry>();
+  for (const rule of RULES) {
+    if (rule.group === "kuru" || !text.endsWith(rule.suffix)) continue; // 来る는 표기로 이미 찾는다
+    const stem = text.slice(0, text.length - rule.suffix.length);
+    // 어간이 짧으면(い + きません → 行く·生きる) 후보가 여럿 모여 아래 "하나뿐" 검사에서 빠진다.
+    // する 명사는 어간 세 글자 이상만(べんきょう) — 가나 어간에 する를 붙이면 아무 가나나 명사가 된다.
+    if (!stem || (rule.group === "suru" && stem.length < MIN_READING_MATCH)) continue;
+    for (const entry of kanjiWordsReadAs(stem + rule.base)) {
+      if (fitsGroup(entry, rule.group)) found.set(entry.id, entry);
+    }
+  }
+  return [...found.values()];
+}
+
+/** 읽기로는 낱말이 맞는데 후보가 여럿이라 못 고른 자리(`findByReading`). */
+const AMBIGUOUS = "ambiguous";
+
+/**
+ * 읽기로 찾은 낱말 — 후보가 하나뿐일 때만(위 주석). `rest`는 이 글자 뒤의 글.
+ * 낱말 자리는 맞는데 후보가 갈리면 `AMBIGUOUS` — 부르는 쪽은 **이 글자 안의 더 짧은 조각을 낱말로 잡지 않는다**.
+ * 「あいました」(会う·合う·遭う)를 못 고르자 한 글자씩 줄여 あいま(合間)를, 「いきました」(行く·生きる)는 き부터
+ * 来る를 실었다.
+ */
+function findByReading(text: string, rest: string): WordEntry | typeof AMBIGUOUS | null {
+  if (!HIRAGANA_ONLY.test(text) || text.length < MIN_READING_MATCH) return null;
+  const teForm = isTeFormBeforeHelper(text, rest);
+  const suruNext = !teForm && SURU_NEXT.test(rest);
+  if (!teForm && !suruNext && !READING_FOLLOWER.test(rest)) return null;
+  // 끝 글자가 조사이고 그 앞까지가 낱말이면 「낱말 + 조사」일 수 있다 — 「かれは」(彼は)가 枯葉(かれは)로 잡혔다.
+  if (ENDS_WITH_PARTICLE.test(text) && hasReading(text.slice(0, -1))) return null;
+  const candidates = new Map<string, WordEntry>();
+  const verbs = suruNext ? [] : deinflectByReading(text);
+  for (const entry of verbs) candidates.set(entry.id, entry);
+  if (!teForm) {
+    for (const entry of kanjiWordsReadAs(text)) if (!suruNext || isSuruNoun(entry)) candidates.set(entry.id, entry);
+  }
+  if (candidates.size === 0) return null;
+  // 「はじめてみました」는 始める + みる로도, 부사 初めて + 見る로도 읽힌다 — 부사의 한자가 동사와 다르면 못 고른다.
+  // 같으면(よろこんで — 부사 喜んで·동사 喜ぶ) 보조동사 앞이니 동사다.
+  if (teForm && adverbOfOtherKanji(text, verbs)) return AMBIGUOUS;
+  if (candidates.size === 1) return [...candidates.values()][0];
+  // 흔한 낱말이 하나뿐이고 나머지가 드문 말이면 흔한 쪽 — たいへん은 大変(흔함)과 対辺(N1, 기하 용어)이다.
+  const common = [...candidates.values()].filter((e) => e.common);
+  return common.length === 1 ? common[0] : AMBIGUOUS;
+}
+
+const ENDS_WITH_PARTICLE = /[はがをにでもとへ]$/;
+
+/** 이 가나가 어떤 낱말의 표기나 읽기인가(가나 단어·uk 포함). */
+function hasReading(kana: string): boolean {
+  return kanjiWordsReadAs(kana).length > 0 || lookupWord(kana).length > 0;
+}
+
+/**
+ * て·で 뒤에 오는 보조동사(くれる·もらう·いる·おく·しまう·みる·ある…). 이 앞의 「喜んで」는 부사(기꺼이)가 아니라
+ * 喜ぶ의 て형이다 — 사전에 부사 喜んで가 따로 있어서 「喜んでくれました」를 '기꺼이'로 실었다. おく는 활용한
+ * 모양만 본다 — お만 보면 「謹んで お祝い」의 お(접두어)를 보조동사로 읽었다.
+ */
+const AFTER_TE_FORM = /^(?:くれ|くだ|もら|いただ|あげ|さしあげ|い[るまたてな]|お(?:く|き|か|こ|いて|いた)|しま|ちゃ|じゃ|み[るまたてな]|あ[るりっ])/;
+
+function isTeFormBeforeHelper(text: string, rest: string): boolean {
+  return /[てで]$/.test(text) && AFTER_TE_FORM.test(rest);
+}
+
+/** 이 히라가나가 동사와 한자가 다른 부사의 읽기인가(`findByReading`의 て형). */
+function adverbOfOtherKanji(text: string, verbs: readonly WordEntry[]): boolean {
+  return kanjiWordsReadAs(text).some((e) => e.pos.includes("adv") && !verbs.some((v) => v.word[0] === e.word[0]));
+}
+
+/**
+ * 되돌린 동사의 읽기가 문장 속 낱말의 읽기와 이어지는가 — 喜んで(よろこんで)는 喜ぶ(よろこぶ)로 되돌리지만, 부사
+ * 初めて(はじめて)를 初める(そめる)로 되돌리면 안 된다(「初めてみました」에서 실제로 그랬다). 표기만 같고 읽기가
+ * 다른 동사로 되돌리면 읽기·뜻이 통째로 틀린 줄이 된다.
+ */
+function readsLike(verb: WordEntry, written: WordEntry): boolean {
+  return written.reading.startsWith(verb.reading.slice(0, -1));
+}
+
+/**
  * 일본어 구간을 낱말로 나눈다. 자리마다 "활용형을 되돌려 찾은 것"과 "분절이 잡은 것" 중 **긴 쪽**을 쓴다.
  * 반환은 실을 만한 낱말과, 낱말로 못 잡은 한자 글자.
  */
@@ -188,16 +318,43 @@ export function findGroundingWords(run: string): { words: Found[]; kanji: string
 
   let i = 0;
   while (i < run.length) {
+    // 「 같은 문장부호는 분절이 뒤 글자와 한 조각으로 묶기도 한다(「お). 덩어리 첫머리를 놓치지 않게 한 글자만 넘긴다.
+    if (CHUNK_BREAK.test(run[i])) {
+      i += 1;
+      continue;
+    }
     const plain = spans.find((s) => s.start === i);
     const plainLen = plain ? plain.end - plain.start : 1;
     let best: Found | null = null;
     // 활용형은 사전형보다 길다 — 분절보다 길게 잡힐 때만 쓴다. 12글자면 「勉強していました」까지 덮는다.
+    // 히라가나 덩어리의 첫머리에서는 읽기로도 찾는다(위 `findByReading`).
+    const chunkStart = i === 0 || CHUNK_BREAK.test(run[i - 1]);
+    let unresolved = 0;
     for (let len = Math.min(12, run.length - i); len > plainLen; len--) {
-      const entry = deinflect(run.slice(i, i + len));
-      if (entry) {
-        best = { entry, text: run.slice(i, i + len) };
+      const text = run.slice(i, i + len);
+      const formEntry = deinflect(text);
+      const entry = formEntry && !isKanaKuruInsideWord(run, i, text, formEntry) ? formEntry : null;
+      const byReading = !entry && chunkStart ? findByReading(text, run.slice(i + len)) : null;
+      if (byReading === AMBIGUOUS) {
+        unresolved = len;
         break;
       }
+      if (entry ?? byReading) {
+        best = { entry: (entry ?? byReading)!, text };
+        break;
+      }
+    }
+    // 낱말 자리는 맞는데 후보가 갈린 글자는 통째로 건너뛴다 — 그 안의 짧은 조각은 낱말이 아니다(`findByReading`).
+    if (unresolved > 0) {
+      i += unresolved;
+      continue;
+    }
+    // 분절이 잡은 낱말이 보조동사 앞의 て형이면(喜んで + くれました) 부사가 아니라 동사로 되돌린다.
+    // 읽기가 이어지지 않는 동사(初めて → 初める そめる)는 빼고.
+    if (!best && plain?.entry) {
+      const text = run.slice(plain.start, plain.end);
+      const verb = isTeFormBeforeHelper(text, run.slice(plain.end)) ? deinflect(text) : null;
+      if (verb && readsLike(verb, plain.entry)) best = { entry: verb, text };
     }
     if (best) {
       words.push(best);
@@ -209,6 +366,22 @@ export function findGroundingWords(run: string): { words: Found[]; kanji: string
     i += plainLen;
   }
   return { words, kanji };
+}
+
+/**
+ * 가나로 쓴 来る(きます·こない·きて)가 사실은 앞 글자와 한 동사인가 — 「いきました」의 きました, 「あるきました」의
+ * きました를 来る로 실었다(行く·歩く가 가나로는 사전에 없어 그 자리를 못 잡으면 한 글자 뒤에서 来る가 걸린다).
+ * 앞의 히라가나 1~3글자를 붙여 읽기로 동사가 되면(いく·あるく) 来る가 아니다. 「にきました」(にく = 肉, 명사)·
+ * 「てきました」(〜てくる)는 그대로 来る다. 「できました」도 여기서 걸러진다(できる).
+ */
+function isKanaKuruInsideWord(run: string, i: number, text: string, entry: WordEntry): boolean {
+  if (!entry.pos.includes("vk") || KANJI.test(text)) return false;
+  for (let k = 1; k <= 3 && i - k >= 0; k++) {
+    const longer = run.slice(i - k, i + text.length);
+    if (!HIRAGANA_ONLY.test(longer)) break;
+    if (deinflectByReading(longer).length > 0) return true;
+  }
+  return false;
 }
 
 /** 실을 만한 낱말인가 — 틀린 참고가 섞이지 않게 걸러낸다(머리 주석 참고). */

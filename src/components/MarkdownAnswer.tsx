@@ -1,5 +1,4 @@
 import Markdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import ClickableSentence from "./ClickableSentence";
 import SentenceActions from "./SentenceActions";
 import SentenceGrammar from "./SentenceGrammar";
@@ -9,6 +8,7 @@ import { useCurriculum } from "../hooks/useCurriculumPlan";
 import { assignGrammarToFirstSentence } from "../lib/grammarPatterns";
 import { findExampleTranslation } from "../lib/sentenceReview";
 import { stripModelReadings } from "../lib/modelReadings";
+import { ANSWER_REMARK_PLUGINS } from "../lib/markdownPlugins";
 
 const HAS_JAPANESE = /[぀-ヿ㐀-䶿一-鿿]/;
 
@@ -65,7 +65,8 @@ function MarkdownAnswer({ text: raw, isStreaming = false }: { text: string; isSt
     // 위 여백은 지운다 — 말풍선 안쪽 여백과 겹쳐 답변 첫 줄이 붕 떠 보인다.
     <div className="font-mixed leading-relaxed [&>*:first-child]:mt-0">
       <Markdown
-        remarkPlugins={[remarkGfm]}
+        // GFM 표 + 한국어 조사 앞의 굵게(markdownPlugins.ts).
+        remarkPlugins={ANSWER_REMARK_PLUGINS}
         components={{
           h1: ({ children }) => <h3 className="mt-5 text-lg font-bold text-primary">{children}</h3>,
           h2: ({ children }) => <h3 className="mt-5 text-lg font-bold text-primary">{children}</h3>,
