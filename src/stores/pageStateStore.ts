@@ -363,6 +363,23 @@ export const useTeacherGreeting = create<TeacherGreeting>()(
 );
 
 /**
+ * 선생님 `/today`로 연 "오늘의 학습" 카드 — 연 날짜(로컬 `YYYY-MM-DD`). **메모리 전용**(새로고침하면 걷힌다).
+ *
+ * 예전엔 `useTeacherCommands`의 `useState`라 페이지가 언마운트되면 잊혔다 — 카드의 "자세히 보기"(오늘의 단어)나
+ * 한자·단어 항목으로 갔다가 뒤로 오면 카드가 통째로 사라져 있었다. 참/거짓이 아니라 날짜를 드는 것은 자정을 넘긴
+ * 탭에서 어제 연 카드가 오늘 대화 끝에 남지 않게 하려는 것이다. 질문을 하면 걷힌다(`close`).
+ */
+export const useTeacherTodayCard = create<{
+  openedOn: string | null;
+  open: (date: string) => void;
+  close: () => void;
+}>((set) => ({
+  openedOn: null,
+  open: (date) => set({ openedOn: date }),
+  close: () => set({ openedOn: null }),
+}));
+
+/**
  * 앱 둘러보기(`GuidedTour`). 끝냈다는 표시와 권유 대상인지만 저장한다 — 지금 몇 번째 칸인지까지 남기면
  * 새로고침했을 때 앞뒤 설명 없이 중간 칸이 뜬다. 끝내기 전에 새로고침하면 처음부터 다시 권한다.
  *

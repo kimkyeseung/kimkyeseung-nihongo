@@ -2,9 +2,11 @@ import { useCallback, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { WEAK_REVIEW_PATH } from "../lib/dailyPlan";
+import { localDateKey } from "../lib/localDate";
 import { commandQuery, matchCommands, parseCommand, type TeacherCommand } from "../lib/teacherCommands";
 import { unitCheckTargetFromPlan, type UnitCheckTarget } from "../lib/unitCheck";
 import { useCurriculumStore } from "../stores/curriculumStore";
+import { useTeacherTodayCard } from "../stores/pageStateStore";
 import type { CurriculumPlanResult } from "./useCurriculumPlan";
 
 /**
@@ -44,8 +46,14 @@ export function useTeacherCommands({
   const [notice, setNotice] = useState<{ text: string; forInput: string; action?: { label: string; to: string } } | null>(
     null
   );
-  /** `/today`로 연 "오늘의 학습" 카드. 기록에 남기지 않는다(인사와 같은 앱의 화면이다). */
-  const [showToday, setShowToday] = useState(false);
+  /**
+   * `/today`로 연 "오늘의 학습" 카드. 기록에 남기지 않는다(인사와 같은 앱의 화면이다). 다른 화면에 갔다 와도
+   * 남도록 페이지 밖(`useTeacherTodayCard`, 메모리)에 둔다 — 오늘 연 것만 보인다.
+   */
+  const todayOpenedOn = useTeacherTodayCard((s) => s.openedOn);
+  const openToday = useTeacherTodayCard((s) => s.open);
+  const closeToday = useTeacherTodayCard((s) => s.close);
+  const showToday = todayOpenedOn !== null && todayOpenedOn === localDateKey();
 
   const commands = enabled ? matchCommands(input) : [];
   const open = focused && commands.length > 0 && dismissedFor !== input;
@@ -88,7 +96,7 @@ export function useTeacherCommands({
         navigate(WEAK_REVIEW_PATH);
         return;
       case "today":
-        setShowToday(true);
+        openToday(localDateKey());
         return;
     }
   }
@@ -136,9 +144,9 @@ export function useTeacherCommands({
 
   /** 질문을 하면 `/today` 카드와 안내를 걷는다 — 카드는 대화 끝에 붙어서, 두면 새 문답이 그 위로 쌓인다. */
   const clearForQuestion = useCallback(() => {
-    setShowToday(false);
+    closeToday();
     setNotice(null);
-  }, []);
+  }, [closeToday]);
 
   return {
     /** 지금 명령어를 치는 중인가 — 이때는 사전 자동완성을 끈다(`・てst`로 사전을 뒤지지 않게). */
@@ -153,7 +161,7 @@ export function useTeacherCommands({
     notice: notice && notice.forInput === input ? notice.text : null,
     noticeAction: notice && notice.forInput === input ? (notice.action ?? null) : null,
     showToday,
-    closeToday: () => setShowToday(false),
+    closeToday,
     clearForQuestion,
   };
 }

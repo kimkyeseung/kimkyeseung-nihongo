@@ -410,7 +410,8 @@ src/stores/        Zustand 스토어:
                      learnerMemoryStore(학습자 기억 — 저장은 IndexedDB, store는 그 거울 +
                        모듈 함수 recordStudyEvent) · curriculumStore(시작 단계·수동 완료 유닛, persist) ·
                      conversationSessionStore(회화 세션) · pageStateStore(페이지 화면 상태 +
-                       useSentenceReview(문장 복습 큐, 메모리) · useAppearance(화면 모드, persist)) ·
+                       useSentenceReview(문장 복습 큐, 메모리) · useAppearance(화면 모드, persist) ·
+                       useTeacherTodayCard(선생님 `/today` 카드, 메모리)) ·
                      teacherChatStore(선생님 대화 — 날짜별, IndexedDB 저장) ·
                      teacherSessionStore(선생님 세션 상태 + 질문 큐, 메모리 전용) ·
                      gemmaDownloadStore(모델 다운로드 상태, 메모리 전용) ·
@@ -1595,7 +1596,7 @@ scripts/seo/       빌드 끝에 검색엔진용 한자 페이지·sitemap.xml·
 - 입력창에 `/`를 치면 명령어 목록(`TeacherCommandList`)이 위로 뜬다. ↑↓·Enter로 고르고 Escape로 닫는다.
   지금은 넷이다: **`/test`**(지금 단원 점검 — 아래) · **`/level`**(레벨 진단 페이지로 이동 — "레벨 진단" 절) ·
   **`/review`**(약한 것 모아 풀기로 이동 — `WEAK_REVIEW_PATH`) · **`/today`**(대문의 "오늘의 학습" 카드를 대화
-  끝에 띄움 — 기록에 안 남고 다음 질문을 하면 걷힌다). 한글 별칭(`/테스트`·`/점검`·`/레벨`·`/진단`·`/복습`·
+  끝에 띄움 — 기록에 안 남고 다음 질문을 하면 걷힌다. 다른 화면에 갔다 와도 남는다). 한글 별칭(`/테스트`·`/점검`·`/레벨`·`/진단`·`/복습`·
   `/오늘`)도 받는다. **`/level`이지 `/diagnostics`가 아니다** — 같은 이름의 Prompt API 자가진단 페이지가 있다.
 - **명령어 판단은 전부 코드가 한다. 명령어로 읽힌 입력은 모델에게 한 글자도 가지 않는다.** 프롬프트에
   "/test면 테스트를 내라"고 적으면 입력창이 곧 지시문이 된다(인젝션 통로). **없는 명령어**(`/help`)도
@@ -1631,6 +1632,9 @@ scripts/seo/       빌드 끝에 검색엔진용 한자 페이지·sitemap.xml·
   - 단원 점검은 문제 은행·한자 데이터를 끌어오므로 TeacherPage에서 `lazy()`로 연다.
 - 화면 상태(목록·안내·`/today` 카드)와 실행은 `useTeacherCommands` 훅이 들고 있다. TeacherPage는
   `command.submit()`이 false일 때만 선생님에게 묻는다.
+  **`/today` 카드만은 훅의 `useState`가 아니라 `pageStateStore`의 `useTeacherTodayCard`(메모리)에 연 날짜로 둔다** —
+  예전엔 카드의 "자세히 보기"(오늘의 단어)·한자·단어 항목으로 갔다가 뒤로 오면 페이지가 다시 마운트되며 카드가
+  사라져 있었다. 날짜로 드는 건 자정을 넘긴 탭에서 어제 연 카드가 남지 않게 하려는 것이다. 새로고침하면 걷힌다.
 - 새 명령어를 더할 때: `TEACHER_COMMANDS`에 한 줄, `useTeacherCommands`의 `run`에 한 갈래. 모델이 필요 없는
   명령(`/review`·`/today`·`/test`처럼)을 먼저 고려할 것 — AI가 안 되는 브라우저에서도 돌고 인젝션 걱정이 없다.
 - 헤드리스(미리보기 브라우저, 375px)에서 확인했다: 명령어 목록(넷), `/test` → N4 1단원 8문항 → 문제마다

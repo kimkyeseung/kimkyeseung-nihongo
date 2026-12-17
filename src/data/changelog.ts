@@ -10,6 +10,12 @@ export type ChangelogDay = { date: string; items: ChangeItem[] };
 
 export const CHANGELOG: ChangelogDay[] = [
   {
+    date: "2026-12-17",
+    items: [
+      { kind: "fix", text: "선생님에게 /today로 연 「오늘의 학습」 카드가, 카드에서 오늘의 단어·한자 등으로 갔다 돌아오면 사라지던 것을 고쳤어요." },
+    ],
+  },
+  {
     date: "2026-12-16",
     items: [
       { kind: "new", text: "대문 '오늘의 학습'에 오늘의 단어가 생겼어요 — 지금 단원 급수에서 하루 한 단어, 발음 듣기·단어장에 담기까지 한 번에." },
