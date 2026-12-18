@@ -8,11 +8,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  applyKoreanMeaningFixes,
   assignJlptLevels,
   assignKoreanMeanings,
   buildKoreanGlossIndex,
   isKanaOnly,
 } from "./dictionaryRules.mjs";
+import { KOREAN_MEANING_FIXES } from "./koreanMeaningFixes.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CACHE_DIR = path.join(__dirname, ".cache");
@@ -161,7 +163,12 @@ function main() {
   }
 
   const levels = assignJlptLevels(rules);
-  const koreanMeanings = assignKoreanMeanings(rules, koreanGlosses, MAX_KOREAN_GLOSSES);
+  // 자르기 전 목록에 고침을 적용한다 — 고침이 뜻 하나를 빼면 그 자리를 원본의 다음 뜻이 채운다.
+  // 원본이 없으면(받지 않고 빌드) 고칠 뜻도 없다. 손으로 쓴 뜻만 남으면 반쪽 사전이 되므로 건너뛴다.
+  const allKorean = assignKoreanMeanings(rules, koreanGlosses, Infinity);
+  const koreanMeanings = (
+    koreanGlosses.size ? applyKoreanMeaningFixes(entries, allKorean, KOREAN_MEANING_FIXES, Infinity) : allKorean
+  ).map((m) => m?.slice(0, MAX_KOREAN_GLOSSES));
   entries.forEach((e, i) => {
     // 조사는 급수 태그가 거의 없지만 가장 기초 문법이라 N5로 본다. 그 밖의 급수 없는 단어는
     // null — **급수를 지어내지 않는다**(사전적 사실이라 화면·진도 계산이 그대로 믿는다).

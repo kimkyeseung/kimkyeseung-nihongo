@@ -104,9 +104,10 @@ const HANGUL = /[가-힣]/;
 /**
  * 뜻이 아니라 글자·한자음 설명인 줄. 画의 뜻이 「어간의 하나」, 조사 て의 첫 뜻이 「가나 중에서 た행의
  * 4번째 문자」로 나왔다(150개 항목, 그중 60개는 이것뿐이었다 — 그러면 화면이 영어 뜻으로 돌아간다).
+ * 같은 말을 「음독의 하나」(様·乳), 「어소의 하나」(相), 「어간이 하나」(共 — 원본 오타)로도 쓴다.
  */
 const NOT_A_MEANING = [
-  /^어간의 하나$/,
+  /^(어간|어소|음독|훈독)[의이] 하나$/,
   /^다음 단어를 만듦$/,
   /상용한자 표[내외] ?음훈/,
   /^표외한자/,
@@ -256,4 +257,43 @@ export function assignKoreanMeanings(entries, index, max = 4) {
     const result = [...new Set(out)].slice(0, max);
     return result.length ? result : undefined;
   });
+}
+
+/**
+ * 손으로 바로잡는 목록(koreanMeaningFixes.mjs)을 한국어 뜻에 적용한다 — `add`(손으로 쓴 뜻)가 맨 앞,
+ * 그다음 `lead`(원본 뜻을 앞으로), 나머지 원본 뜻이 원래 순서로 뒤따르고 `drop`은 뺀다.
+ *
+ * **조용히 넘어가지 않는다.** 없는 id, word·reading이 다른 항목, 원본에 없는 `lead`·`drop` 글은 전부 오류다 —
+ * 원본(위키·JMDict)이 바뀌었는데 목록이 그대로면, 고친다고 적어 둔 단어가 아무 일 없이 예전 모양으로 돌아간다.
+ *
+ * @param {Array<{id: string, word: string, reading: string}>} entries
+ * @param {Array<string[] | undefined>} meanings entries와 같은 순서(assignKoreanMeanings 결과)
+ * @param {Array<{id: string, word: string, reading: string, add?: string[], lead?: string[], drop?: string[]}>} fixes
+ * @returns {Array<string[] | undefined>}
+ */
+export function applyKoreanMeaningFixes(entries, meanings, fixes, max = 4) {
+  const out = [...meanings];
+  const indexById = new Map(entries.map((e, i) => [e.id, i]));
+  const seen = new Set();
+  for (const fix of fixes) {
+    const where = `한국어 뜻 고침 ${fix.id}(${fix.word})`;
+    if (seen.has(fix.id)) throw new Error(`${where}: 같은 id가 두 번 있다`);
+    seen.add(fix.id);
+    const i = indexById.get(fix.id);
+    if (i === undefined) throw new Error(`${where}: 사전에 없는 id`);
+    const e = entries[i];
+    if (e.word !== fix.word || e.reading !== fix.reading) {
+      throw new Error(`${where}: 사전 항목은 ${e.word}(${e.reading})`);
+    }
+    const current = out[i] ?? [];
+    const lead = fix.lead ?? [];
+    const drop = new Set(fix.drop ?? []);
+    for (const g of [...lead, ...drop]) {
+      if (!current.includes(g)) throw new Error(`${where}: 원본 뜻에 「${g}」가 없다 — 지금 원본: ${JSON.stringify(current)}`);
+    }
+    const rest = current.filter((g) => !drop.has(g) && !lead.includes(g));
+    const next = [...new Set([...(fix.add ?? []), ...lead, ...rest])].slice(0, max);
+    out[i] = next.length ? next : undefined;
+  }
+  return out;
 }

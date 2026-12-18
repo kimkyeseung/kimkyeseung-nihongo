@@ -157,6 +157,13 @@ function AboutPage() {
         한자음과 맞춰 보았고, 한국어 위키낱말사전(CC BY-SA)의 훈과 대조했습니다.
       </p>
 
+      {/* 단어 뜻 바로잡기도 직접 정리한 자료 — README·scripts/data/README.md에도 같은 내용이 있다. 바꾸면 셋 다. */}
+      <h3 className="mt-6 text-sm font-bold text-gray-500">단어 뜻 바로잡기</h3>
+      <p className="mt-2 rounded-2xl border-2 border-gray-100 bg-white p-3 text-sm text-gray-500">
+        단어의 한국어 뜻은 한국어 위키낱말사전에서 가져오지만, 대표 뜻이 빠졌거나 다른 단어의 뜻이 붙은 N5~N1 단어 109개는
+        직접 바로잡았습니다(でも → 「하지만, 그래도」, する → 「하다」).
+      </p>
+
       <p className="mt-4 rounded-2xl bg-gray-50 p-3 text-xs text-gray-400">
         사전 데이터: JMDict/KANJIDIC (EDRDG, CC BY-SA) · 한국어 뜻: 한국어 위키낱말사전 (CC BY-SA) ·
         JLPT 태그: JMDict_Extended,

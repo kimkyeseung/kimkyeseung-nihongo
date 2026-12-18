@@ -152,9 +152,76 @@ describe("사전 데이터 — 급수·한국어 뜻", () => {
     expect(find("は")?.koreanMeaning?.[0]).toContain("~은(는)");
   });
 
-  it("글자·한자음 설명이 뜻으로 남아 있지 않다", () => {
-    const junk = /^어간의 하나$|^다음 단어를 만듦$|상용한자 표[내외] ?음훈|행의 .*(문자|글자)$/;
+  it("글자·한자음 설명이 뜻으로 남아 있지 않다 — 様의 뜻에 「음독의 하나」, 相에 「어소의 하나」가 있었다", () => {
+    const junk = /^(어간|어소|음독|훈독)[의이] 하나$|^다음 단어를 만듦$|상용한자 표[내외] ?음훈|행의 .*(문자|글자)$/;
     const bad = dictionary.filter((e) => e.koreanMeaning?.some((g) => junk.test(g))).map((e) => e.word);
     expect(bad).toEqual([]);
+  });
+});
+
+/**
+ * 원본(위키낱말사전)이 대표 뜻을 빠뜨렸거나 같은 한자의 다른 단어 뜻을 가진 기초 단어 — 손으로 바로잡은 목록은
+ * scripts/data/koreanMeaningFixes.mjs, 목록 전체가 빠짐없이 적용됐는지는 dictionaryRules.test.ts가 본다.
+ * 여기는 사용자가 실제로 본 화면 그대로다.
+ */
+describe("사전 데이터 — 손으로 바로잡은 대표 뜻", () => {
+  const first = (word: string, reading: string) =>
+    dictionary.find((e) => e.word === word && e.reading === reading)?.koreanMeaning?.[0];
+  const all = (word: string, reading: string) =>
+    dictionary.find((e) => e.word === word && e.reading === reading)?.koreanMeaning ?? [];
+
+  it("でも의 대표 뜻은 「하지만」이다 — 조사 뜻 「~라도」만 떠 있었다(사용자 보고)", () => {
+    expect(first("でも", "でも")).toBe("하지만, 그래도");
+    expect(all("でも", "でも")).toContain("~라도");
+  });
+
+  it("する·できる의 대표 뜻이 「되다」「생기다」가 아니다", () => {
+    expect(first("為る", "する")).toBe("하다");
+    expect(all("為る", "する").join()).not.toContain("되다");
+    expect(first("出来る", "できる")).toBe("할 수 있다");
+  });
+
+  it("だめ의 대표 뜻이 바둑 용어가 아니다", () => {
+    expect(first("駄目", "だめ")).not.toContain("바둑");
+  });
+
+  it("같은 한자의 다른 단어 뜻이 붙지 않는다 — メートル(米)가 「쌀」, さっき(先)가 「목적지」, いつ(何時)가 「몇 시」였다", () => {
+    expect(all("米", "メートル")).toEqual(["미터"]);
+    expect(all("先", "さっき")).toEqual(["아까"]);
+    expect(all("何時", "いつ")).toEqual(["언제"]);
+    expect(all("辛い", "つらい")).not.toContain("맵다");
+  });
+
+  it("N3까지 같은 한자의 다른 단어 뜻이 대표로 뜨지 않는다 — 訳(やく)이 「이유」, 金(かね)이 「금」, 空(から)이 「하늘」이었다", () => {
+    expect(first("訳", "やく")).toBe("번역");
+    expect(first("金", "かね")).toBe("돈");
+    expect(first("空", "から")).not.toBe("하늘");
+    expect(first("額", "ひたい")).toBe("이마");
+    expect(first("君", "くん")).toContain("군");
+    expect(all("君", "きみ").join()).not.toContain("이름 밑에");
+    expect(all("人", "ひと").join()).not.toContain("직업");
+    expect(all("中", "なか")).not.toContain("중국의 줄인 말");
+  });
+
+  it("N2·N1도 같은 한자의 다른 단어 뜻이 대표로 뜨지 않는다 — 万(ばん)이 「만(10,000)」, 丈夫(じょうふ)가 「건강함」이었다", () => {
+    expect(first("万", "ばん")).toBe("완전히, 전적으로");
+    expect(all("丈夫", "じょうふ").join()).not.toContain("건강");
+    expect(all("象", "しょう")).not.toContain("코끼리");
+    expect(all("盛る", "もる").join()).not.toContain("번창");
+    expect(first("止まる", "とどまる")).toBe("체류하다, 머물다");
+    expect(all("的", "まと")).toEqual(["목표, 대상"]);
+  });
+
+  it("같은 표기의 다른 항목끼리 뜻이 섞이지 않는다 — コート(coat)에 「(스포츠) 코트」가 있었다", () => {
+    const coats = dictionary.filter((e) => e.word === "コート" && e.reading === "コート");
+    const coat = coats.find((e) => e.senses[0].glosses[0] === "coat");
+    const court = coats.find((e) => e.senses[0].glosses[0].startsWith("court"));
+    expect(coat?.koreanMeaning).toEqual(["외투, 코트"]);
+    expect(court?.koreanMeaning).toEqual(["(스포츠) 코트"]);
+  });
+
+  it("검색에서도 대표 뜻으로 찾힌다 — 「하지만」에 でも가 나온다", () => {
+    const words = searchDictionary("하지만", 10).map((e) => e.word);
+    expect(words).toContain("でも");
   });
 });

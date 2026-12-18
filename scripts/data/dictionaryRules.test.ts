@@ -1,6 +1,15 @@
+import fs from "node:fs";
 import { describe, expect, it } from "vitest";
-// @ts-expect-error — 빌드 스크립트(.mjs)라 타입 선언이 없다. 이 파일은 vitest만 돌린다.
-import { assignJlptLevels, assignKoreanMeanings, buildKoreanGlossIndex, wikiPosMatches } from "./dictionaryRules.mjs";
+import {
+  applyKoreanMeaningFixes,
+  assignJlptLevels,
+  assignKoreanMeanings,
+  buildKoreanGlossIndex,
+  wikiPosMatches,
+  // @ts-expect-error — 빌드 스크립트(.mjs)라 타입 선언이 없다. 이 파일은 vitest만 돌린다.
+} from "./dictionaryRules.mjs";
+// @ts-expect-error — 위와 같다.
+import { KOREAN_MEANING_FIXES } from "./koreanMeaningFixes.mjs";
 
 /**
  * 사전 빌드의 급수·한국어 뜻 규칙. 틀려도 빌드는 조용히 성공하고 화면에는 그럴듯한 값이 뜬다 —
@@ -187,6 +196,117 @@ describe("buildKoreanGlossIndex", () => {
       ["手", "noun", ["(신체) 손."]],
     ]);
     expect([...index.keys()]).toEqual(["手"]);
+  });
+
+  it("「음독의 하나」「어소의 하나」「어간이 하나」도 뜻이 아니다 — 様·相·共에 남아 있었다", () => {
+    const index = wiki([
+      ["様", "noun", ["모양.", "음독의 하나."]],
+      ["相", "unknown", ["어소의 하나."]],
+      ["共", "stem", ["어간이 하나."]],
+    ]);
+    expect([...index.keys()]).toEqual(["様"]);
+    expect(index.get("様")[0].glosses).toEqual(["모양"]);
+  });
+});
+
+type Fix = { id: string; word: string; reading: string; add?: string[]; lead?: string[]; drop?: string[] };
+
+describe("applyKoreanMeaningFixes", () => {
+  const entries = [
+    { id: "1", word: "でも", reading: "でも" },
+    { id: "2", word: "米", reading: "メートル" },
+    { id: "3", word: "駄目", reading: "だめ" },
+  ];
+  const meanings = [["~라도"], ["쌀", "미국", "미터"], ["(바둑의) 공배", "소용 없음", "못 함"]];
+  const apply = (fixes: Fix[], max = 4) => applyKoreanMeaningFixes(entries, meanings, fixes, max);
+
+  it("손으로 쓴 뜻(add)이 맨 앞이고 원본 뜻이 뒤따른다 — でも가 「~라도」뿐이었다", () => {
+    expect(apply([{ id: "1", word: "でも", reading: "でも", add: ["하지만, 그래도"] }])[0]).toEqual([
+      "하지만, 그래도",
+      "~라도",
+    ]);
+  });
+
+  it("drop은 다른 단어의 뜻을 빼고, lead는 원본 뜻을 앞으로 당긴다 — 나머지 순서는 그대로", () => {
+    const out = apply([
+      { id: "2", word: "米", reading: "メートル", lead: ["미터"], drop: ["쌀", "미국"] },
+      { id: "3", word: "駄目", reading: "だめ", lead: ["소용 없음"] },
+    ]);
+    expect(out[1]).toEqual(["미터"]);
+    expect(out[2]).toEqual(["소용 없음", "(바둑의) 공배", "못 함"]);
+  });
+
+  it("고침이 없는 항목과 원래 배열은 건드리지 않는다", () => {
+    const out = apply([{ id: "1", word: "でも", reading: "でも", add: ["하지만"] }]);
+    expect(out[1]).toBe(meanings[1]);
+    expect(meanings[0]).toEqual(["~라도"]);
+  });
+
+  it("다 빼면 뜻 없음(undefined) — 화면이 영어 뜻으로 돌아간다", () => {
+    expect(apply([{ id: "1", word: "でも", reading: "でも", drop: ["~라도"] }])[0]).toBeUndefined();
+  });
+
+  it("최대 개수로 자른다(add가 앞이라 원본 뜻이 잘린다)", () => {
+    expect(apply([{ id: "2", word: "米", reading: "メートル", add: ["가", "나"] }], 3)[1]).toEqual(["가", "나", "쌀"]);
+  });
+
+  it("원본이 바뀌어 고침이 헛돌면 조용히 넘어가지 않고 멈춘다", () => {
+    expect(() => apply([{ id: "9", word: "でも", reading: "でも", add: ["x"] }])).toThrow(/없는 id/);
+    expect(() => apply([{ id: "1", word: "でも", reading: "だって", add: ["x"] }])).toThrow(/でも\(でも\)/);
+    expect(() => apply([{ id: "2", word: "米", reading: "メートル", drop: ["밥"] }])).toThrow(/「밥」/);
+    expect(() => apply([{ id: "2", word: "米", reading: "メートル", lead: ["밥"] }])).toThrow(/「밥」/);
+    const twice = { id: "1", word: "でも", reading: "でも", add: ["x"] };
+    expect(() => apply([twice, twice])).toThrow(/두 번/);
+  });
+});
+
+/**
+ * 손으로 바로잡은 목록(koreanMeaningFixes.mjs) 자체 — 직접 정리한 자료라 모양이 어긋나도 아무도 모른다.
+ * 생성된 사전에 실제로 들어갔는지도 여기서 본다(목록만 고치고 사전을 다시 빌드하지 않으면 화면은 그대로다).
+ */
+describe("KOREAN_MEANING_FIXES", () => {
+  const fixes = KOREAN_MEANING_FIXES as Array<Fix & { why: string }>;
+  const dictionary: Array<{ id: string; word: string; reading: string; koreanMeaning?: string[] }> = JSON.parse(
+    fs.readFileSync(new URL("../../src/data/dictionary.json", import.meta.url), "utf-8")
+  );
+  const byId = new Map(dictionary.map((e) => [e.id, e]));
+
+  it("고침마다 할 일과 이유가 있고, 손으로 쓴 뜻은 한국어다", () => {
+    for (const f of fixes) {
+      expect(f.add?.length || f.lead?.length || f.drop?.length, f.word).toBeTruthy();
+      expect(f.why.length, f.word).toBeGreaterThan(5);
+      for (const g of f.add ?? []) {
+        expect(g, f.word).toMatch(/[가-힣]/);
+        expect(g, f.word).toBe(g.trim());
+      }
+    }
+  });
+
+  it("손으로 쓴 목록은 작게 둔다 — 앱 전체의 한국어 뜻을 채우는 통로가 아니다", () => {
+    // 급수 단어만이다(2026-12-18 사용자 결정 — 처음 N5·N4 29개, N3까지 63개, N2·N1까지 109개). 늘려야 한다면 사용자에게
+    // 묻고, 이 숫자와 출처 세 곳(/about·README·scripts/data/README.md)의 개수를 같이 볼 것.
+    expect(fixes.length).toBeLessThanOrEqual(120);
+  });
+
+  it("급수 외 단어는 짝이 된 급수 단어의 뜻을 빼기만 한다 — 米(べい)·何時(なんじ)", () => {
+    const levels = JSON.parse(fs.readFileSync(new URL("../../src/data/dictionary.json", import.meta.url), "utf-8")) as Array<{
+      id: string;
+      jlptLevel: string | null;
+    }>;
+    const levelById = new Map(levels.map((e) => [e.id, e.jlptLevel]));
+    const offLevel = fixes.filter((f) => !levelById.get(f.id));
+    expect(offLevel.filter((f) => f.add?.length || f.lead?.length).map((f) => f.word)).toEqual([]);
+  });
+
+  it("생성된 사전에 빠짐없이 들어가 있다 — add·lead가 그 순서로 맨 앞이고 drop은 없다", () => {
+    for (const f of fixes) {
+      const e = byId.get(f.id);
+      expect(e?.word, f.id).toBe(f.word);
+      expect(e?.reading, f.id).toBe(f.reading);
+      const head = [...(f.add ?? []), ...(f.lead ?? [])];
+      expect(e?.koreanMeaning?.slice(0, head.length) ?? [], f.word).toEqual(head);
+      for (const g of f.drop ?? []) expect(e?.koreanMeaning ?? [], f.word).not.toContain(g);
+    }
   });
 });
 
