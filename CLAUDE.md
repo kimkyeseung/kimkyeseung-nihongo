@@ -2139,6 +2139,7 @@ index.html의 viewport에 `interactive-widget=resizes-content`도 넣었다(Andr
     타이포 포스터 느낌). `kanjiPoster.ts`가 **열 때마다** 무작위로 뽑고, 글자를 누르면 그 카드만 다시 뽑는다. 화면 모드와 상관없는 색이라 hex를 쓰는 예외다.
     색은 정해 둔 목록이 아니라 **그 자리에서 만든다**(`makeColors` — 10벌에서 뽑았더니 금방 반복돼 보인다는 보고). 색상은 `HUE_ANCHORS`에서 뽑는다:
     0~360 고르게 뽑으면 형광 초록·하늘색만 나왔다. 효과의 방향·굵기도 매번 다르다.
+    「효과 끄기」(`useKanjiView.typefaceEffects`, persist)는 효과만 빼고 색은 둔다 — 무늬가 서체 차이를 가려서 비교할 때 쓴다(사용자 요청).
     획을 보는 화면이라 대비 3:1 미만은 테스트가 막고, 못 알아보는 조합은 `canUse`에서 뺀다(입체 블록체 + 테두리, 도트체 + 빈 테두리). 기울이기·찌그러뜨리기는 넣지 않는다(가장자리를 울퉁불퉁하게 하는 효과는 넣었다가 사용자 요청으로 뺐다).
   - 테두리는 `paint-order: stroke`로 글자 뒤에 긋는다 — 앞에 그으면 Noto처럼 조각이 겹친 글꼴에서 획 안쪽 선이 드러난다. 무늬 채우기는 글자 상자 밖 획이 잘려 padding을 준다.
   - 마지막 칸은 `SURPRISE_TYPEFACES` 중 하나(말랑말랑·입체·도트·뾰족). Slackside One·Chokokutai·Rock 3D는 한자가 없어서 뺐다.

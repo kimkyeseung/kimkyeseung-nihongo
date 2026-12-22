@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
 import LoadingMascot from "./LoadingMascot";
 import { useScrollLock } from "../hooks/useScrollLock";
+import { useKanjiView } from "../stores/pageStateStore";
 import { loadKanjiTypefaces, typefacesFor, type LoadedTypefaces } from "../lib/kanjiTypefaces";
 import { BALLOON_FILTER_ID, posterTextStyle, rerollStyle, rollStyles } from "../lib/kanjiPoster";
 
@@ -16,7 +17,11 @@ function KanjiTypefaceViewer({ kanji, onClose }: { kanji: string; onClose: () =>
   useScrollLock(true);
   // 깜짝 서체·색·효과는 열 때 한 번 뽑는다. 열려 있는 동안은 글자를 누른 카드만 다시 뽑는다.
   const [faces] = useState(() => typefacesFor(kanji));
-  const [styles, setStyles] = useState(() => rollStyles(faces));
+  const [rolled, setStyles] = useState(() => rollStyles(faces));
+  const effectsOn = useKanjiView((s) => s.typefaceEffects);
+  const toggleEffects = useKanjiView((s) => s.toggleTypefaceEffects);
+  // 뽑아 둔 효과는 지우지 않고 그릴 때만 뺀다 — 다시 켜면 보던 모습 그대로 돌아온다.
+  const styles = effectsOn ? rolled : rolled.map((s) => ({ ...s, effect: "plain" as const }));
   const [index, setIndex] = useState(0);
   const [loaded, setLoaded] = useState<LoadedTypefaces | null>(null);
   const [failed, setFailed] = useState(false);
@@ -106,6 +111,15 @@ function KanjiTypefaceViewer({ kanji, onClose }: { kanji: string; onClose: () =>
         >
           ×
         </button>
+        {!failed && (
+          <button
+            onClick={toggleEffects}
+            className="absolute right-[4.5rem] top-[calc(1rem+env(safe-area-inset-top))] z-10 h-11 whitespace-nowrap rounded-full px-4 text-sm font-bold transition-colors duration-200"
+            style={floating}
+          >
+            {effectsOn ? "효과 끄기" : "효과 켜기"}
+          </button>
+        )}
 
         {failed ? (
           <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center text-lg">
@@ -130,8 +144,8 @@ function KanjiTypefaceViewer({ kanji, onClose }: { kanji: string; onClose: () =>
                   className="relative flex h-full w-full shrink-0 snap-center snap-always flex-col pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-[calc(4rem+env(safe-area-inset-top))]"
                   style={{ backgroundColor: styles[i].colors.bg, color: styles[i].colors.ink }}
                 >
-                  <p className="absolute left-5 top-[calc(1.6rem+env(safe-area-inset-top))] text-sm">
-                    글자를 누르면 스타일이 바뀌어요
+                  <p className="absolute left-5 top-[calc(1rem+env(safe-area-inset-top))] flex h-11 w-[calc(100%-12.5rem)] items-center break-keep text-sm leading-tight">
+                    글자를 누르면 {effectsOn ? "스타일이" : "색이"} 바뀌어요
                   </p>
                   {/* 글자는 남은 칸을 꽉 채운다 — 칸 크기 기준(cq)이라 가로·세로 어느 쪽이 좁아도 안 잘린다. */}
                   <div className="flex min-h-0 flex-1 items-center justify-center [container-type:size]">

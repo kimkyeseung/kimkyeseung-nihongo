@@ -69,6 +69,9 @@ interface KanjiView {
   setFilter: (filter: KanjiFilter) => void;
   setLabelFilter: (id: KanjiLabelId | null) => void;
   setLabelAllLevels: (all: boolean) => void;
+  /** 서체 보기의 글자 효과(테두리·네온 등). 끄면 서체 모양만 비교할 수 있다. */
+  typefaceEffects: boolean;
+  toggleTypefaceEffects: () => void;
   /** 주소(`?lv=…`)에서 읽은 넷을 한 번에 — 한자 페이지가 주소를 따라 저장값을 맞출 때 쓴다. */
   setView: (view: KanjiViewParams) => void;
 }
@@ -84,6 +87,8 @@ export const useKanjiView = create<KanjiView>()(
       setFilter: (filter) => set({ filter }),
       setLabelFilter: (labelFilter) => set({ labelFilter, labelAllLevels: true }),
       setLabelAllLevels: (labelAllLevels) => set({ labelAllLevels }),
+      typefaceEffects: true,
+      toggleTypefaceEffects: () => set((s) => ({ typefaceEffects: !s.typefaceEffects })),
       setView: ({ level, filter, labelFilter, labelAllLevels }) => set({ level, filter, labelFilter, labelAllLevels }),
     }),
     {
@@ -94,6 +99,7 @@ export const useKanjiView = create<KanjiView>()(
         return {
           ...current,
           ...p,
+          typefaceEffects: p.typefaceEffects !== false,
           labelFilter: isKanjiLabelId(p.labelFilter) ? p.labelFilter : null,
           labelAllLevels: typeof p.labelAllLevels === "boolean" ? p.labelAllLevels : true,
         };
