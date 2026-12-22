@@ -10,6 +10,12 @@ export type ChangelogDay = { date: string; items: ChangeItem[] };
 
 export const CHANGELOG: ChangelogDay[] = [
   {
+    date: "2026-12-22",
+    items: [
+      { kind: "improve", text: "別와 列이 서로 「비슷하게 생긴 한자」에 나와요." },
+    ],
+  },
+  {
     date: "2026-12-18",
     items: [
       { kind: "fix", text: "정확하지 않던 단어 뜻을 좀 더 정확하게 다듬었어요." },

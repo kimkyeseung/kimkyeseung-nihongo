@@ -28,6 +28,8 @@
 //      쪽에서도 부수(kvg:radical)가 아닐 때만**이다. 부수 조건이 없으면 信/計(言)·軒/陣(車)·配/酒(酉)처럼 부수를
 //      옮겼을 뿐인 쌍이 줄줄이 들어온다. 그 부품이 양쪽 획의 60% 이상, 획수 차이 1 이하. 55%로 내리면 童/黒·勧/維가
 //      들어온다. 모양은 그대로 겹친 것과 뒤집어 겹친 것 중 큰 쪽이다(부품 하나만 옮겨서 어느 쪽도 잘 맞지 않는다).
+//   5) 직접 지정한 쌍(EXTRA_SIMILAR): 別/列처럼 윤곽은 닮았지만 부품이 거의 안 겹쳐(刂 2획, 0.29) 위 규칙으로 못 잡는
+//      쌍. 기준을 내리면 안 닮은 쌍이 수백 개 들어와서 손으로 적는다(사용자 결정). 목록 맨 앞에 온다.
 //   점수 = 0.5 × 부품 겹침 + 0.5 × IoU. 획수 차이는 3 이하만, 많아야 6개.
 //   한쪽이 다른 쪽을 통째로 품은 쌍은 획수 차이가 1 이하일 때만 비슷한 한자로 친다(大/太는
 //   비슷하지만 口/古는 "들어간 한자"가 맞다).
@@ -63,6 +65,9 @@ const MOVED_PART_MIN = 0.6;
 // 자리를 맞바꾼 쌍(3번 규칙)에서 "반대쪽"과, 그때 겹쳐 볼 때 뒤집는 방향.
 const OPPOSITE = { left: "right", right: "left", top: "bottom", bottom: "top" };
 const FLIP_OF = { left: "h", right: "h", top: "v", bottom: "v" };
+
+// 5번 규칙 — 사용자가 헷갈린다고 알려 준 쌍만 한 줄씩 더한다. 양쪽 모두에 서로 뜬다.
+const EXTRA_SIMILAR = ["別列"];
 
 const LEVEL_ORDER = { N5: 0, N4: 1, N3: 2, N2: 3, N1: 4 };
 
@@ -384,6 +389,18 @@ for (const [el, uses] of radicalUses) {
   };
 }
 
+const extraSimilar = new Map(); // 한자 → 직접 지정한 비슷한 한자들
+for (const pair of EXTRA_SIMILAR) {
+  const [a, b, ...rest] = [...pair];
+  if (!STRUCT[a] || !STRUCT[b] || a === b || rest.length > 0) {
+    throw new Error(`EXTRA_SIMILAR의 쌍이 잘못됐습니다: ${pair}`);
+  }
+  for (const [x, y] of [[a, b], [b, a]]) {
+    if (!extraSimilar.has(x)) extraSimilar.set(x, new Set());
+    extraSimilar.get(x).add(y);
+  }
+}
+
 const result = {};
 const usedIn = new Map();
 
@@ -403,6 +420,10 @@ for (const c of chars) {
   const scored = [];
   for (const o of chars) {
     if (o === c) continue;
+    if (extraSimilar.get(c)?.has(o)) {
+      scored.push([o, Infinity]);
+      continue;
+    }
     const no = STRUCT[o].strokeEls.length;
     const gap = Math.abs(no - n);
     if (gap > MAX_STROKE_GAP) continue;
@@ -444,7 +465,8 @@ for (const c of chars) {
     if (score < 0) continue;
     scored.push([o, score]);
   }
-  scored.sort((a, b) => b[1] - a[1]);
+  // 뺄셈으로 비교하면 Infinity끼리 NaN이 된다.
+  scored.sort((a, b) => (a[1] === b[1] ? 0 : b[1] > a[1] ? 1 : -1));
   const entry = {};
   const similar = scored.slice(0, MAX_SIMILAR).map(([o]) => o).join("");
   if (similar) entry.s = similar;
