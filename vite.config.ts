@@ -96,6 +96,17 @@ export default defineConfig({
             },
           },
           {
+            // 한자 「서체 보기」가 받는 한 글자짜리 조각(text= 주소). 글자마다 7개씩 쌓이므로 화면 글꼴과 캐시를
+            // 나눈다 — 같이 두면 화면 글꼴이 밀려나 오프라인에서 시스템 폰트로 떨어진다. 아래 두 규칙보다 먼저여야 한다.
+            urlPattern: /^https:\/\/fonts\.(googleapis\.com\/css2\?.*&text=|gstatic\.com\/l\/font\?).*/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'kanji-typefaces',
+              expiration: { maxEntries: 400, maxAgeSeconds: 60 * 60 * 24 * 90 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
             // index.html이 쓰는 Google Fonts(Jua/Kosugi Maru)는 cross-origin이라 프리캐시
             // 대상이 아니다 — 이게 없으면 오프라인에서 시스템 폰트로 떨어진다.
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

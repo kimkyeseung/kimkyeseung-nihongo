@@ -7,11 +7,13 @@ import SegmentedTabs from "./SegmentedTabs";
 import LoadingMascot from "./LoadingMascot";
 import KanjiRelations from "./KanjiRelations";
 import RadicalDetail from "./RadicalDetail";
+import KanjiTypefaceViewer from "./KanjiTypefaceViewer";
 import { KanjiLabelColumn, LabelPickerButton, SIDE_BUTTON_CLASS } from "./KanjiLabels";
 import { copyToClipboard } from "../lib/clipboard";
 import type { KanjiLabelId } from "../lib/kanjiLabels";
 import { findWordsContainingKanji, displayMeaning } from "../lib/dictionary";
 import { getKanjiEntry, getKoreanReadingForWord } from "../lib/kanji";
+import { useHistoryOverlay } from "../hooks/useHistoryOverlay";
 import { useWordLink } from "../hooks/useWordLink";
 import { useKanjiProgressStore } from "../stores/kanjiProgressStore";
 import type { KanjiEntry } from "../types/kanji";
@@ -230,6 +232,8 @@ export function KanjiDetail({
     if (t) swipeEnd(t.clientX, t.clientY);
   }
 
+  // 서체 보기 팝업도 방문 기록 한 칸이다 — 뒤로가기가 시트가 아니라 팝업부터 닫는다.
+  const typefaces = useHistoryOverlay("typeface");
   const wordLink = useWordLink();
   // 학습 완료로 "표시할 때"만 XP 지급 + 축하 효과 (되돌릴 때는 아무 일도 없음) — 격자 팝업과 같은 훅.
   const { isLearned, toggle: handleToggleLearned } = useKanjiLearnedToggle(entry.kanji, entry.jlptLevel);
@@ -315,6 +319,14 @@ export function KanjiDetail({
           <div className="absolute right-0 z-10 flex -translate-y-1/2 flex-col gap-2" style={{ top: sideTop }}>
             <LabelPickerButton kanji={entry.kanji} onManageLabels={labelActions?.onManageLabels} />
             <CopyKanjiButton kanji={entry.kanji} />
+            <button
+              onClick={() => typefaces.open(entry.kanji)}
+              aria-label={`${entry.kanji} 여러 서체로 보기`}
+              title="서체 보기"
+              className={`${SIDE_BUTTON_CLASS} text-base font-bold text-gray-500`}
+            >
+              가
+            </button>
           </div>
           <div data-no-swipe={view === "write" ? "" : undefined}>
             <Suspense
@@ -469,6 +481,10 @@ export function KanjiDetail({
           </div>
         )}
       </motion.div>
+
+      {typefaces.value === entry.kanji && (
+        <KanjiTypefaceViewer key={`typeface-${entry.kanji}`} kanji={entry.kanji} onClose={typefaces.close} />
+      )}
     </div>
   );
 }

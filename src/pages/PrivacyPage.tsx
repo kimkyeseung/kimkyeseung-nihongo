@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 // 이 문서는 **밖으로 나가는 요청을 전부** 적는 자리다. 외부 스크립트·API를 새로 붙이면
 // (index.html의 <script>, fetch 대상 도메인, 새 브라우저 API) 여기와 /about 소개문, README
 // 첫 문단을 같이 고칠 것 — 셋이 어긋나면 "기기를 벗어나지 않는다"가 거짓말이 된다.
-const EFFECTIVE_DATE = "2026년 11월 4일";
+const EFFECTIVE_DATE = "2026년 12월 22일";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -102,7 +102,8 @@ function PrivacyPage() {
         </p>
         <p>
           <b className="font-normal text-gray-700">글꼴</b> — 화면 글꼴을 Google Fonts에서
-          불러옵니다.
+          불러옵니다. 한자 상세의 「서체 보기」를 열면 그 한 글자의 서체 조각만 받기 때문에, 어떤 한자를 열었는지가
+          요청 주소에 담겨 Google로 갑니다. 열지 않으면 보내지 않습니다.
         </p>
         <p className="text-xs text-gray-400">
           위 서비스들은 요청을 받으면서 IP 주소·브라우저 정보 같은 일반적인 접속 정보를 볼 수
