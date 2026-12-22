@@ -34,6 +34,9 @@ node scripts/data/build-kanji-relations.mjs   # build-kanjivg.mjs 이후 (kanjiv
 | `kanji.json` (JLPT 급수) | [AnchorI/jlpt-kanji-dictionary](https://github.com/AnchorI/jlpt-kanji-dictionary) | MIT |
 | `kanjivg.json` (획순 경로), `kanji-relations.json` (비슷한 한자·부품), `kanji-radicals.json` (부수의 자리·원래 글자·들어간 한자) | [KanjiVG](https://github.com/KanjiVG/kanjivg) | CC BY-SA 3.0 |
 
+데이터 파일은 아니지만 「요즘 일본 소식」(`/news`)은 [위키백과 일본어판 「最近の出来事」](https://ja.wikipedia.org/wiki/Template:%E6%9C%80%E8%BF%91%E3%81%AE%E5%87%BA%E6%9D%A5%E4%BA%8B)(CC BY-SA 4.0)를
+브라우저가 직접 받아 온다(`src/lib/japanNews.ts`) — 이 파이프라인을 거치지 않는다.
+
 앱의 정보/설정 페이지와 README에 아래와 같은 출처 표기가 필요하다:
 
 > 사전 데이터: JMDict/KANJIDIC (EDRDG, CC BY-SA) · 한국어 뜻: 한국어 위키낱말사전 (CC BY-SA) ·

@@ -109,6 +109,7 @@ WanaKana(로마자→히라가나 변환), react-markdown + remark-gfm(선생님
 | 한자 JLPT 급수 매칭 | [AnchorI/jlpt-kanji-dictionary](https://github.com/AnchorI/jlpt-kanji-dictionary) | MIT |
 | 한자 획순 벡터 경로 · 비슷한 한자/부품·부수 관계(부품 구조에서 계산) | [KanjiVG](https://github.com/KanjiVG/kanjivg) | CC BY-SA 3.0 |
 | 발음 판정 모델(오십음도 발음 게임) | [prj-beatrice/japanese-hubert-base-phoneme-ctc-v3](https://huggingface.co/prj-beatrice/japanese-hubert-base-phoneme-ctc-v3) — ONNX·fp16으로 변환해 사용 | Apache-2.0 |
+| 요즘 일본 소식의 원문(페이지를 열 때 받아 옴, 쉬운 일본어는 AI가 고쳐 쓴 글) | [위키백과 일본어판 「最近の出来事」](https://ja.wikipedia.org/wiki/Template:%E6%9C%80%E8%BF%91%E3%81%AE%E5%87%BA%E6%9D%A5%E4%BA%8B) | CC BY-SA 4.0 |
 
 가공 스크립트와 상세 스키마는 [scripts/data/README.md](scripts/data/README.md)에 있다.
 

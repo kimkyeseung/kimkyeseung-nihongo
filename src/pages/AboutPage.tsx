@@ -43,6 +43,12 @@ const SOURCES = [
     license: "Apache-2.0",
     url: "https://huggingface.co/prj-beatrice/japanese-hubert-base-phoneme-ctc-v3",
   },
+  {
+    name: "위키백과 일본어판 「最近の出来事」",
+    desc: "요즘 일본 소식의 원문 (페이지를 열 때 받아 옴 · 쉬운 일본어는 AI가 고쳐 쓴 글)",
+    license: "CC BY-SA 4.0",
+    url: "https://ja.wikipedia.org/wiki/Template:%E6%9C%80%E8%BF%91%E3%81%AE%E5%87%BA%E6%9D%A5%E4%BA%8B",
+  },
 ];
 
 function AboutPage() {

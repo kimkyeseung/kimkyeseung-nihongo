@@ -163,6 +163,9 @@ WebGPU에서 돌리는 Gemma 4. Chrome 전용 앱이 아니다("AI 안내 흐름
   - 오늘의 단어(`wordOfDay`) — 엉뚱한 급수의 단어, 매일 같은 단어, 단어장에 담자마자 바뀌는 단어가 떠도
     콘솔은 조용하다. 실제 사전으로 고정했다.
 
+  - 소식 원문 읽기(`japanNews`)·쉬운 일본어 검사(`easyNews`의 `findInvented`) — 틀을 잘못 걷으면 말이 빠진 소식이, 검사가 새면 지어낸
+    숫자·이름이 멀쩡한 글처럼 뜬다.
+
   - 단어 정원(`wordGarden`) — 단계가 목록의 외운 단어·졸업과 어긋나도 화면에는 그럴듯한 꽃이 핀다.
 
   같은 성격의 코드를 만들면 여기에 테스트를 추가할 것.
@@ -331,6 +334,7 @@ src/pages/         스펙의 7개 페이지 전부 완료(오십음도·한자·
                        기억 — 확인/수정/삭제) + CurriculumPage(`/curriculum` 학습 로드맵) +
                        PromptApiDiagnosticsPage(`/diagnostics` 자가진단) +
                        LevelTestPage(`/level` 레벨 진단 — "레벨 진단" 절) +
+                       NewsPage(`/news` 요즘 일본 소식 — 대문 카드에서 링크, "요즘 일본 소식" 절) +
                        SettingsPage(`/settings` 설정 — 화면 모드·강조색·글꼴·단어장 복습 기준, "설정" 절)
                        — 뒤 여섯은 하단 네비게이션 밖
 src/hooks/         AI: useAiModel(페이지가 쓰는 유일한 창구) · useLanguageModel(Prompt API) ·
@@ -920,6 +924,18 @@ scripts/seo/       빌드 끝에 검색엔진용 한자 페이지·sitemap.xml·
 - 끝낸 세션도 빈 큐로 store에 남아 있으므로, 새 세트는 **버튼(`begin`)으로만** 연다. 그때와
   실행 취소 때 `lastHandledRef`를 반드시 비울 것 — 같은 카드가 다시 큐 맨 앞에 오면 첫
   스와이프가 조용히 무시된다(예전 실행 취소에 실제로 이 버그가 있었다).
+
+## 요즘 일본 소식 (`/news` — `NewsPage` / `japanNews.ts` / `easyNews.ts`) 구현 노트
+- 일본어 위키백과 대문의 「最近の出来事」 틀을 페이지를 열 때 받아(API, `origin=*`) 후리가나·단어 탭으로 읽는다. **신문사(NHK·Yahoo)로
+  바꾸지 말 것** — 저작권이 있고 CORS로 막혀 있다(2026-12 확인. 열려 있는 옛 NHK RSS는 8월에 갱신이 멈췄다). 위키뉴스는 새 글이 없다.
+  며칠에 한 번 갱신되므로 "오늘의 뉴스"라고 부르지 않는다.
+- 원문은 위키 문법을 직접 걷어낸다(`parseNewsLine`). **모르는 틀이 남은 줄은 버린다** — 지우기만 하면 말이 빠진 문장이 소식처럼 뜬다.
+  소식이 0건이면 "없음"이 아니라 오류로 본다(틀 모양이 바뀐 것이다). 링크 주소는 원문 것을 쓰지 않고 제목으로 만든다.
+- **「쉬운 일본어로」만 AI를 쓴다**(핵심 규칙의 "생성형 작업"). 원문을 대신하지 않고 늘 원문 아래에 "AI가 쓴 글"이라고 적어 보여준다. 숫자·
+  가타카나 이름·영문이 원문에 없으면(`findInvented`) 틀린 말을 알려주며 한 번 더 시키고, 그래도 남으면 ⚠️로 알린다. 한자 이름이 바뀌거나
+  누가 누구에게 했는지가 뒤집힌 것은 못 잡는다. 유출 기준에는 답변 모양·예시를 뺀 `EASY_NEWS_LEAK_REFERENCE`만 넘긴다.
+- 목록·쉬운 글은 메모리 전용(`newsStore`)이다. 입구는 대문 카드(하단 네비·헤더 밖). XP는 없다(문장·단어를 담으면 그쪽이 준다).
+- **실제 모델의 답변 품질은 확인하지 못했다.**
 
 ## 단어 정원 (`WordGarden` / `GardenPlant` / `wordGarden.ts`) 구현 노트
 - 단어장 단어 칸의 세 번째 보기(복습 | 목록 | **정원**, 사용자 요청). 담은 단어가 복습할수록 씨앗 → 새싹 → 잎 → 꽃봉오리 → 꽃 → 나무로 자란다.
@@ -2603,7 +2619,7 @@ index.html의 viewport에 `interactive-widget=resizes-content`도 넣었다(Andr
   광고는 학습자가 친 문장이나 기록을 받지 않지만, 개인정보 문구("기기를 벗어나지 않는다")를
   고칠 때는 이 스크립트의 존재를 염두에 둘 것.
 - **외부로 가는 요청은 `/privacy`(`PrivacyPage`)에 전부 적는다** — 애드센스·Vercel Analytics·
-  Google Fonts·음성 인식·Hugging Face/jsDelivr. 외부 스크립트나 fetch 대상을 새로 붙이면 이 페이지,
+  Google Fonts·음성 인식·Hugging Face/jsDelivr·위키백과(소식). 외부 스크립트나 fetch 대상을 새로 붙이면 이 페이지,
   /about 소개문, README 첫 문단을 같이 고치고 시행일을 바꿀 것. `/privacy`는 헤더 아이콘이 아니라
   /about에서 링크로 간다(헤더 아이콘은 둘이 한계).
 - **`public/ads.txt`는 실제 파일이어야 한다.** catch-all rewrite 때문에 파일이 없으면 `/ads.txt`에

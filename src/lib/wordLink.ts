@@ -31,6 +31,7 @@ const ORIGIN_LABELS: ReadonlyArray<readonly [string, string]> = [
   ["/teacher", "선생님"],
   ["/curriculum", "학습 로드맵"],
   ["/memory", "선생님의 기억"],
+  ["/news", "일본 소식"],
 ];
 
 export function wordPath(id: string): string {

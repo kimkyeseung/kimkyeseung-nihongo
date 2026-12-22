@@ -23,6 +23,7 @@ const TeacherPage = lazy(() => import("./pages/TeacherPage"));
 const MemoryPage = lazy(() => import("./pages/MemoryPage"));
 const CurriculumPage = lazy(() => import("./pages/CurriculumPage"));
 const LevelTestPage = lazy(() => import("./pages/LevelTestPage"));
+const NewsPage = lazy(() => import("./pages/NewsPage"));
 const AboutPage = lazy(() => import("./pages/AboutPage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const PrivacyPage = lazy(() => import("./pages/PrivacyPage"));
@@ -85,6 +86,8 @@ export const router = createBrowserRouter([
           { path: "curriculum", element: <CurriculumPage /> },
           // 레벨 진단. `/diagnostics`(Prompt API 자가진단)와 이름이 겹치지 않게 일부러 `/level`로 했다.
           { path: "level", element: <LevelTestPage /> },
+          // 요즘 일본 소식 — 하단 네비 밖이다. 대문의 카드에서 간다.
+          { path: "news", element: <NewsPage /> },
           { path: "about", element: <AboutPage /> },
           { path: "settings", element: <SettingsPage /> },
           // 헤더 아이콘 자리는 이미 둘이라(⚙️·🧠) /about 안에서 링크로 간다.

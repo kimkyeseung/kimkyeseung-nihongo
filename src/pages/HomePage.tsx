@@ -72,6 +72,13 @@ const FEATURES = [
     desc: "문법·표현을 한국어로 물어보고 예문까지",
     needsAi: true,
   },
+  {
+    to: "/news",
+    icon: "📰",
+    title: "요즘 일본 소식",
+    desc: "일본 뉴스를 후리가나와 단어 뜻으로 읽기",
+    needsAi: false,
+  },
 ] as const;
 
 const POINTS = [
@@ -197,6 +204,18 @@ function HomePage() {
         {/* 처음 온 사람은 여기서 단계를 고른다. 다시 온 사람은 오늘 할 일을 본다. 단계만 고른 사람은 위 버튼 하나면 된다 —
             같은 단원 이야기를 카드로 또 하면 할 일이 흐려진다. */}
         {stage !== "chosen" && <TodayPlanCard />}
+
+        {/* 하단 네비에 없는 페이지라 공부하던 사람이 찾을 자리가 여기뿐이다. 처음 온 사람에게는 아래 기능 목록으로 충분하다. */}
+        {stage !== "new" && (
+          <Link to="/news" className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 text-gray-700">
+            <span className="text-2xl leading-none">📰</span>
+            <span className="flex-1">
+              <span className="block">요즘 일본 소식</span>
+              <span className="block text-sm text-gray-500">후리가나와 쉬운 일본어로 읽어 보기</span>
+            </span>
+            <span className="text-gray-400">→</span>
+          </Link>
+        )}
 
         {/* 다른 브라우저의 백업을 가져오려는 사람은 공부를 시작하기 전에 찾는다. 복원은 /settings에만 있어서, 이 줄이
             없으면 대문에서 찾을 길이 없다(실제로 보고받았다). 공부 기록이 생기면 뺀다 — 되돌리면 그 기록이 덮인다. */}
