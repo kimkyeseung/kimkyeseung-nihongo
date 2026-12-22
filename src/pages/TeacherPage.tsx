@@ -565,7 +565,7 @@ function TeacherPage() {
                       <LoadingMascot label="선생님이 생각하는 중..." />
                     ) : m.role === "assistant" ? (
                       <>
-                        <MarkdownAnswer text={m.text} isStreaming={isStreaming} />
+                        <MarkdownAnswer text={m.text} scope={`answer:${m.id}`} isStreaming={isStreaming} />
                         {/* 연습해보기는 모든 답변에 달지 않는다 — 예문이 여럿 든 설명에만(isPracticeWorthy).
                             답변 중에는 감춘다: 스트리밍 중인 답은 아직 다 안 왔고, 지난 답으로
                             문제를 만들면 수업과 추론이 겹친다. 지난 날짜에서도 연다 — 연습은

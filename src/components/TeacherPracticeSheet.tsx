@@ -501,7 +501,7 @@ function ResultView({
             verdicts[i] === "correct" ? null : (
               <li key={p.question} className="rounded-2xl border-2 border-gray-100 px-4 py-2 text-sm">
                 <div className="font-mixed text-gray-700">
-                  <MarkdownAnswer text={p.question} />
+                  <MarkdownAnswer text={p.question} scope={`practice-result:${p.question}`} />
                 </div>
                 <p className={`mt-1 font-mixed ${verdicts[i] === "accepted" ? "text-accent" : "text-danger"}`}>
                   {verdicts[i] === "accepted" ? "△" : "❌"} {answers[i]?.trim() || "(모르겠어요)"}
@@ -521,7 +521,7 @@ function ResultView({
         <span className="text-xl leading-none">🧑‍🏫</span>
         <div className="min-w-0 flex-1 font-mixed text-sm text-gray-700">
           {feedback ? (
-            <MarkdownAnswer text={feedback} isStreaming={feedbackLoading} />
+            <MarkdownAnswer text={feedback} scope="practice-feedback" isStreaming={feedbackLoading} />
           ) : (
             <LoadingMascot label="선생님이 채점 결과를 보는 중..." />
           )}

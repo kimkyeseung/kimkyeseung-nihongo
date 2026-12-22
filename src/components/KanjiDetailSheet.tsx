@@ -234,7 +234,7 @@ export function KanjiDetail({
   }
 
   // 서체 보기 팝업도 방문 기록 한 칸이다 — 뒤로가기가 시트가 아니라 팝업부터 닫는다.
-  const typefaces = useHistoryOverlay("typeface");
+  const typefaces = useHistoryOverlay("typeface", entry.kanji);
   // 학습 완료로 "표시할 때"만 XP 지급 + 축하 효과 (되돌릴 때는 아무 일도 없음) — 격자 팝업과 같은 훅.
   const { isLearned, toggle: handleToggleLearned } = useKanjiLearnedToggle(entry.kanji, entry.jlptLevel);
   const learnedList = useKanjiProgressStore((s) => s.learned);

@@ -10,7 +10,7 @@ import { SECTION_LABEL, type AnsweredQuestion } from "../lib/levelTest/run";
  * 페이지에 바로 넣으면 인사 화면이 사전을 다 받은 뒤에야 뜬다.
  */
 function LevelTestReview({ missed }: { missed: AnsweredQuestion[] }) {
-  const { handlers, dialogs } = useSentenceDialogs();
+  const { handlers, dialogs } = useSentenceDialogs("level-review");
 
   return (
     <>

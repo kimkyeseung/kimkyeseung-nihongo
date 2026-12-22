@@ -82,7 +82,7 @@ function PracticeQuestion(props: PracticeQuestionProps) {
       {/* 문제에는 일본어가 백틱으로 들어 있다 — 선생님 답변과 같은 렌더러로 그려 후리가나와
           단어 탭을 그대로 쓴다. 확정된 문장이라 isStreaming은 필요 없다. */}
       <div className="mt-1 font-mixed text-gray-800">
-        <MarkdownAnswer text={problem.question} />
+        <MarkdownAnswer text={problem.question} scope={`practice:${problem.question}`} />
       </div>
       <p className="mt-1 text-xs text-gray-400">{KIND_HINT[problem.kind]}</p>
 
@@ -286,7 +286,7 @@ function Reveal({
       )}
       {problem.explanation && !judging && (
         <div className="text-sm text-gray-600">
-          <MarkdownAnswer text={problem.explanation} />
+          <MarkdownAnswer text={problem.explanation} scope={`practice-why:${problem.question}`} />
         </div>
       )}
       <button onClick={onNext} disabled={!canGoNext} className={`${PRIMARY_BUTTON} mt-4`} style={PRIMARY_SHADOW}>

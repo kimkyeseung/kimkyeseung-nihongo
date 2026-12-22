@@ -19,16 +19,16 @@ import type { KanjiEntry } from "../types/kanji";
  *
  * 쓰는 법:
  * ```tsx
- * const { handlers, dialogs } = useSentenceDialogs();
+ * const { handlers, dialogs } = useSentenceDialogs("sentencebook"); // 이 자리의 이름(useHistoryOverlay의 scope)
  * <ClickableSentence text={text} {...handlers} />
  * {dialogs}
  * ```
  * 문장이 여러 개인 화면에서도 훅은 **하나만** 쓴다 — 한 번에 하나만 열리므로 기록 칸도 하나면
  * 되고, `dialogs`는 그 화면의 맨 끝에 한 번만 그린다.
  */
-export function useSentenceDialogs() {
-  const wordOverlay = useHistoryOverlay("word");
-  const kanjiOverlay = useHistoryOverlay("kanji");
+export function useSentenceDialogs(scope: string) {
+  const wordOverlay = useHistoryOverlay("word", scope);
+  const kanjiOverlay = useHistoryOverlay("kanji", scope);
   const word = wordOverlay.value ? (findWordById(wordOverlay.value) ?? null) : null;
 
   const openWord = wordOverlay.open;

@@ -401,7 +401,7 @@ function DictionaryPage() {
               {kanjiInText(committedQuery).length > 0 && (
                 <div className="mb-4 lg:shrink-0">
                   <p className="mb-1 text-xs text-gray-400">한자</p>
-                  <KanjiChips text={committedQuery} />
+                  <KanjiChips text={committedQuery} scope="dictionary-query" />
                 </div>
               )}
               {results.length === 0 ? (

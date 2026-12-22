@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Link } from "react-router-dom";
+import { Link, useNavigationType } from "react-router-dom";
 import SpeakButton from "./SpeakButton";
 import { getKoreanReadingForWord } from "../lib/kanji";
 import { headwordDisplay } from "../lib/headwordDisplay";
@@ -36,15 +36,17 @@ function WordMeaningDialog({
   // 문장을 읽다 단어를 탭해 뜻을 열어본 것 자체가 "이 단어를 몰랐다"는 신호다 — 단어장
   // 스와이프에는 "모르겠다" 경로가 없어서(왼쪽은 삭제) 지금 이 앱에서 가장 쓸 만한 약점
   // 신호가 이것이다(learnerMemoryDb.ts의 word-looked-up 주석 참고).
+  // 단어 상세에서 뒤로 와 다시 뜬 것(POP)은 새로 찾아본 게 아니다 — 세면 약한 단어가 부풀려진다.
+  const reopened = useNavigationType() === "POP";
   useEffect(() => {
-    if (!word) return;
+    if (!word || reopened) return;
     recordStudyEvent({
       type: "word-looked-up",
       subject: word.word,
       detail: word.reading,
       level: word.jlptLevel ?? undefined,
     });
-  }, [word]);
+  }, [word, reopened]);
 
   function handleToggleWordbook() {
     if (!word) return;

@@ -1,4 +1,4 @@
-import { useCallback, useId } from "react";
+import { useCallback } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 /**
@@ -12,13 +12,15 @@ import { useLocation, useNavigate } from "react-router-dom";
  *   뒤로가기가 앞 글자로 돌아온다.
  * - `close()` — 쌓은 칸 수만큼 한 번에 되돌린다(× 버튼은 건너간 글자들을 하나씩 되감지 않고 닫는다).
  *   쌓은 기록이 없으면(새로고침 뒤 등) 표시만 지운다.
- * - 열쇠는 훅마다 다르다(`useId`). 한 화면에 이 훅을 쓰는 곳이 여럿이어도(선생님 답변마다, 단어 상세의
- *   한자 칩과 예문) 같은 칸 표시로 시트 두 개가 함께 뜨지 않는다.
+ * - `scope`는 **이 시트가 화면의 어느 자리 것인지** 부르는 쪽이 정하는 이름이다. 두 가지를 지킬 것:
+ *   ① 한 화면에 같이 뜨는 자리끼리 달라야 한다(선생님 답변마다) — 같으면 시트 두 개가 함께 열린다.
+ *   ② 페이지를 나갔다 와도 같아야 한다 — 예전엔 `useId`였는데 다시 마운트되면 바뀌어서, 시트에서 단어 상세로
+ *   갔다가 뒤로 와도 시트가 안 떴다(콘솔은 조용하다).
  */
-export function useHistoryOverlay(name: string) {
+export function useHistoryOverlay(name: string, scope: string) {
   const location = useLocation();
   const navigate = useNavigate();
-  const key = `overlay:${name}:${useId()}`;
+  const key = `overlay:${name}:${scope}`;
   const depthKey = `${key}:depth`;
   const state = (location.state && typeof location.state === "object" ? location.state : {}) as Record<
     string,

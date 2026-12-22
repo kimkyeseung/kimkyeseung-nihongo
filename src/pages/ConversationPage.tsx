@@ -124,7 +124,7 @@ function ConversationPage() {
   const sendMessage = useConversationSessionStore((s) => s.sendMessage);
 
   const japaneseInput = useJapaneseInput<HTMLInputElement>();
-  const { handlers: sentenceHandlers, dialogs: sentenceDialogs } = useSentenceDialogs();
+  const { handlers: sentenceHandlers, dialogs: sentenceDialogs } = useSentenceDialogs("conversation");
   // 답변이 자라는 동안 목록을 바닥에 붙여 둔다(위로 올려 읽는 중이면 따라가지 않는다).
   const scrollRef = useStickToBottom<HTMLDivElement>(messages, isStreaming);
 

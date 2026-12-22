@@ -33,7 +33,7 @@ function SentenceReviewDeck() {
   const startSession = useSentenceReview((s) => s.start);
   const setQueue = useSentenceReview((s) => s.setQueue);
   const showFurigana = useWordbookView((s) => s.showFurigana);
-  const { handlers, dialogs } = useSentenceDialogs();
+  const { handlers, dialogs } = useSentenceDialogs("sentence-review");
   const [revealedId, setRevealedId] = useState<string | null>(null);
   // 기준 시각은 세트를 열 때·끝낼 때만 잡는다(단어 복습과 같은 이유 — 렌더마다 흔들리지 않게).
   const [now, setNow] = useState(() => Date.now());

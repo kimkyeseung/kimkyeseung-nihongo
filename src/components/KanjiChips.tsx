@@ -15,8 +15,17 @@ import { CharChip } from "./CharChip";
  * 시트는 **방문 기록에 실린다**(`useHistoryOverlay`). 예전엔 로컬 state라, 단어 상세에서 한자를 연 채
  * 뒤로가기를 누르면 시트가 아니라 단어 상세째 닫혀 사전으로 떨어졌다(실제로 보고받았다).
  */
-function KanjiChips({ text, className = "" }: { text: string; className?: string }) {
-  const overlay = useHistoryOverlay("kanji-chip");
+function KanjiChips({
+  text,
+  scope,
+  className = "",
+}: {
+  text: string;
+  /** 이 칩 줄의 자리 이름(useHistoryOverlay) — 사전은 검색어 칩과 단어 패널의 칩이 한 화면에 같이 있다. */
+  scope: string;
+  className?: string;
+}) {
+  const overlay = useHistoryOverlay("kanji-chip", scope);
   const learned = useKanjiProgressStore((s) => s.learned);
   const entries = kanjiInText(text);
   if (entries.length === 0) return null;

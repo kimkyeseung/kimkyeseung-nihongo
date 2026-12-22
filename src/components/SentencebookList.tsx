@@ -18,7 +18,7 @@ function SentencebookList() {
   const entriesMap = useSentencebookStore((s) => s.entries);
   const removeSentence = useSentencebookStore((s) => s.removeSentence);
   const showFurigana = useWordbookView((s) => s.showFurigana);
-  const { handlers, dialogs } = useSentenceDialogs();
+  const { handlers, dialogs } = useSentenceDialogs("sentencebook");
 
   // 최근에 담은 것이 위로.
   const entries = useMemo(
