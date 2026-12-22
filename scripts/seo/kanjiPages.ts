@@ -89,8 +89,8 @@ function topicPhrase(entry: SeoKanji): string {
 }
 
 /**
- * 활용 단어 고르기 — 흔한 단어 → 낮은 급수 → 짧은 단어. 앱의 한자 상세(`findWordsContainingKanji`: 흔한 단어 먼저)와
- * 같은 방향이고, 정적 페이지라 개수만 넉넉하다.
+ * 활용 단어 고르기 — 흔한 단어 → 낮은 급수 → 짧은 단어. 앱의 한자 상세(`findWordsContainingKanji`)와
+ * 같은 순서이고, 정적 페이지라 개수만 넉넉하다.
  */
 export function pickExampleWords(kanji: string, dictionary: readonly SeoWord[], limit = 8): SeoWord[] {
   const order = (level: SeoLevel | null) => (level ? SEO_LEVELS.indexOf(level) : SEO_LEVELS.length);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dictionary, katakanaToHiragana, koreanTokens, levelLabel, scoreKorean, searchDictionary } from "./dictionary";
+import { dictionary, findWordsContainingKanji, katakanaToHiragana, koreanTokens, levelLabel, scoreKorean, searchDictionary } from "./dictionary";
 
 /**
  * 한글 검색은 "조용히 나빠지는" 기능이다 — 결과가 0건이 되는 게 아니라 **순서만 엉망이 되어서**,
@@ -7,6 +7,18 @@ import { dictionary, katakanaToHiragana, koreanTokens, levelLabel, scoreKorean, 
  * `水`는 안 보이고 "물러나다"·"결합물"·"물체"처럼 음절만 겹친 단어가 먼저 나왔다.
  * 그래서 점수 계산과 대표 결과를 여기에 고정해둔다.
  */
+describe("findWordsContainingKanji", () => {
+  it("흔한 단어 중 쉬운 급수부터 — 水가 洪水(N1)로 시작했다", () => {
+    expect(findWordsContainingKanji("水").slice(0, 2).map((w) => w.word)).toEqual(["水", "水曜日"]);
+    expect(findWordsContainingKanji("食")[0].jlptLevel).toBe("N5");
+  });
+
+  it("자르지 않고 전부 돌려준다(더보기)", () => {
+    const words = findWordsContainingKanji("人");
+    expect(words.length).toBe(dictionary.filter((w) => w.word.includes("人")).length);
+  });
+});
+
 describe("koreanTokens", () => {
   it("쉼표·세미콜론으로 자른다", () => {
     expect(koreanTokens(["먹다, 섭취하다"])).toEqual(["먹다", "섭취하다"]);

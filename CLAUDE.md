@@ -2178,7 +2178,9 @@ index.html의 viewport에 `interactive-widget=resizes-content`도 넣었다(Andr
   `useStrokes`/`KanjiStrokeOrder`를 재사용할 것 — 새로 만들지 말 것 (`useStrokes`는 내부적으로
   kanjivg.json을 동적 import로 지연 로드하므로 반드시 `<Suspense>`로 감싼 곳에서만 쓸 것).
 - "활용 단어"는 `src/lib/dictionary.ts`의 `findWordsContainingKanji`가 `dictionary.json`을
-  한자 단위로 인덱싱해 조회한다(런타임 1회 인덱스 빌드, 이후 캐시).
+  한자 단위로 인덱싱해 조회한다(런타임 1회 인덱스 빌드, 이후 캐시). 순서는 흔한 단어 → 낮은 급수 → 짧은 단어(검색엔진용
+  페이지와 같다). 화면은 4개만 보이고 **「더보기」가 10개씩** 펼친다(사용자 요청 — 人은 251개다). 펼친 개수는
+  `useKanjiWordsShown`(메모리, 마지막 한 글자)에 둔다 — 단어 상세로 갔다 돌아와도 접히지 않게.
 - 학습 완료 상태는 `useKanjiProgressStore`(zustand `persist` 미들웨어)로 localStorage에 저장한다.
   단어장의 스와이프/마스터 상태도 같은 패턴(zustand persist)으로 만들 것.
 - **한국 한자음 표기**: KANJIDIC2의 `korean_h`(한글 표기 한자음, 예: 水 → "수") 리딩을

@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import KanjiStrokeOrder from "./KanjiStrokeOrder";
@@ -16,6 +16,7 @@ import { getKanjiEntry, getKoreanReadingForWord } from "../lib/kanji";
 import { useHistoryOverlay } from "../hooks/useHistoryOverlay";
 import { useWordLink } from "../hooks/useWordLink";
 import { useKanjiProgressStore } from "../stores/kanjiProgressStore";
+import { useKanjiWordsShown } from "../stores/pageStateStore";
 import type { KanjiEntry } from "../types/kanji";
 import { useScrollLock } from "../hooks/useScrollLock";
 import { useKanjiLearnedToggle } from "../hooks/useKanjiLearnedToggle";
@@ -234,11 +235,9 @@ export function KanjiDetail({
 
   // 서체 보기 팝업도 방문 기록 한 칸이다 — 뒤로가기가 시트가 아니라 팝업부터 닫는다.
   const typefaces = useHistoryOverlay("typeface");
-  const wordLink = useWordLink();
   // 학습 완료로 "표시할 때"만 XP 지급 + 축하 효과 (되돌릴 때는 아무 일도 없음) — 격자 팝업과 같은 훅.
   const { isLearned, toggle: handleToggleLearned } = useKanjiLearnedToggle(entry.kanji, entry.jlptLevel);
   const learnedList = useKanjiProgressStore((s) => s.learned);
-  const examples = findWordsContainingKanji(entry.kanji);
   const swipe = swipeable && nav;
   // 옆 버튼 줄은 획순(또는 따라 쓰기) 칸의 세로 가운데에 맞춘다 — 칸 아래 「다시보기」 줄까지 합친 높이의 가운데가 아니다.
   const sideTop = (view === "write" ? WRITING_PAD_SIZE : strokeSize) / 2;
@@ -397,28 +396,7 @@ export function KanjiDetail({
           </Suspense>
         )}
 
-        <div className="mt-4">
-          <p className="mb-1 text-sm text-gray-400">활용 단어</p>
-          {examples.length === 0 ? (
-            <p className="text-sm text-gray-300">예시 단어 없음</p>
-          ) : (
-            <ul className="flex flex-col gap-1.5">
-              {examples.map((w) => {
-                const koreanReading = getKoreanReadingForWord(w.word);
-                return (
-                  <li key={w.id}>
-                    <Link {...wordLink(w.id)} onClick={onLeave} className="text-info">
-                      <span className="font-ja">{w.word}</span>
-                      <span className="ml-1 text-xs text-gray-400">{w.reading}</span>
-                      {koreanReading && <span className="ml-1 text-xs text-gray-400">({koreanReading})</span>}
-                      <span className="ml-2 text-xs text-gray-500">{displayMeaning(w)}</span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
+        <KanjiWords kanji={entry.kanji} onLeave={onLeave} />
 
         <button
           onClick={handleToggleLearned}
@@ -484,6 +462,63 @@ export function KanjiDetail({
 
       {typefaces.value === entry.kanji && (
         <KanjiTypefaceViewer key={`typeface-${entry.kanji}`} kanji={entry.kanji} onClose={typefaces.close} />
+      )}
+    </div>
+  );
+}
+
+/** 활용 단어를 처음에 보여줄 개수와, 더보기 한 번에 늘리는 개수 — 人처럼 251개인 글자가 있어 한꺼번에 펼치지 않는다. */
+const WORDS_INITIAL = 4;
+const WORDS_STEP = 10;
+
+function KanjiWords({ kanji, onLeave }: { kanji: string; onLeave?: () => void }) {
+  const wordLink = useWordLink();
+  const words = useMemo(() => findWordsContainingKanji(kanji), [kanji]);
+  const shown = useKanjiWordsShown((s) => (s.kanji === kanji ? s.count : WORDS_INITIAL));
+  const show = useKanjiWordsShown((s) => s.show);
+  const rest = words.length - shown;
+
+  return (
+    <div className="mt-4">
+      <p className="mb-1 text-sm text-gray-400">활용 단어{words.length > 0 && ` ${words.length}개`}</p>
+      {words.length === 0 ? (
+        <p className="text-sm text-gray-300">예시 단어 없음</p>
+      ) : (
+        <ul className="flex flex-col gap-1.5">
+          {words.slice(0, shown).map((w) => {
+            const koreanReading = getKoreanReadingForWord(w.word);
+            return (
+              <li key={w.id}>
+                <Link {...wordLink(w.id)} onClick={onLeave} className="text-info">
+                  <span className="font-ja">{w.word}</span>
+                  <span className="ml-1 text-xs text-gray-400">{w.reading}</span>
+                  {koreanReading && <span className="ml-1 text-xs text-gray-400">({koreanReading})</span>}
+                  <span className="ml-2 text-xs text-gray-500">{displayMeaning(w)}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {(rest > 0 || shown > WORDS_INITIAL) && (
+        <div className="mt-2 flex gap-2">
+          {rest > 0 && (
+            <button
+              onClick={() => show(kanji, shown + WORDS_STEP)}
+              className="flex-1 rounded-2xl bg-gray-100 py-2.5 text-sm text-gray-600 hover:bg-gray-200"
+            >
+              더보기 ({rest}개 남음)
+            </button>
+          )}
+          {shown > WORDS_INITIAL && (
+            <button
+              onClick={() => show(kanji, WORDS_INITIAL)}
+              className="flex-1 rounded-2xl bg-gray-100 py-2.5 text-sm text-gray-600 hover:bg-gray-200"
+            >
+              접기
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

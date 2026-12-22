@@ -24,11 +24,19 @@ function buildKanjiIndex(): Map<string, WordEntry[]> {
   return index;
 }
 
-/** 특정 한자가 포함된 단어를 자주 쓰이는 순으로 반환한다 (한자 상세 페이지의 "활용 단어"용). */
-export function findWordsContainingKanji(kanji: string, limit = 4): WordEntry[] {
+/**
+ * 특정 한자가 포함된 단어 전부 — 흔한 단어 → 낮은 급수 → 짧은 단어 순(한자 상세의 "활용 단어"용, 몇 개를 보일지는 화면이 정한다).
+ * 예전엔 흔한 단어만 앞세워서 水의 첫 단어가 水·水曜日이 아니라 洪水·降水(N1)였다. 검색엔진용 페이지의 `pickExampleWords`와 같은 순서다.
+ */
+export function findWordsContainingKanji(kanji: string): WordEntry[] {
   kanjiIndex ??= buildKanjiIndex();
   const list = kanjiIndex.get(kanji) ?? [];
-  return [...list].sort((a, b) => Number(b.common) - Number(a.common)).slice(0, limit);
+  return [...list].sort(
+    (a, b) =>
+      Number(b.common) - Number(a.common) ||
+      levelOrder(a.jlptLevel) - levelOrder(b.jlptLevel) ||
+      a.word.length - b.word.length
+  );
 }
 
 export function findWordById(id: string): WordEntry | undefined {

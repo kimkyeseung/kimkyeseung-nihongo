@@ -199,6 +199,20 @@ export const useKanjiSearch = create<{ query: string; setQuery: (query: string) 
   setQuery: (query) => set({ query }),
 }));
 
+/**
+ * 한자 상세의 활용 단어를 몇 개까지 펼쳤는지 — 메모리 전용. 펼친 목록에서 단어 상세로 갔다 돌아와도 접혀 있지 않게
+ * 하려는 것이라 마지막으로 펼친 한 글자만 기억한다(다른 글자는 접힌 채로 시작한다).
+ */
+export const useKanjiWordsShown = create<{
+  kanji: string | null;
+  count: number;
+  show: (kanji: string, count: number) => void;
+}>((set) => ({
+  kanji: null,
+  count: 0,
+  show: (kanji, count) => set({ kanji, count }),
+}));
+
 interface WritingDraft {
   /** 입력창에 쓰던 문장 (첨삭 전이라도 유지한다) */
   input: string;
