@@ -201,3 +201,55 @@ html[data-scroll-locked] :is(main, .overflow-y-auto, .overflow-auto):not([data-m
 html[data-keyboard] .app-nav {
   display: none;
 }
+
+/*
+ * 단어 정원(WordGarden) — 하늘·풀밭·식물의 움직임. 그림이라 무채색 변수 대신 색을 직접 쓰고, 다크 모드는 밤 정원이다.
+ * 글자는 무채색 변수(text-gray-*)라 다크 모드에서 밝은 글씨가 되므로 배경도 같이 어두워져야 읽힌다.
+ */
+.word-garden-sky {
+  background: linear-gradient(#bfe6ff, #eaf8ff);
+}
+.word-garden-grass {
+  background-color: #cdeeb0;
+}
+.word-garden-sun {
+  background-color: #ffd23f;
+  box-shadow: 0 0 0 6px rgb(255 210 63 / 0.25);
+}
+:root[data-theme="dark"] .word-garden-sky {
+  background: linear-gradient(#101a3a, #22335c);
+}
+:root[data-theme="dark"] .word-garden-grass {
+  background-color: #1f3a2a;
+}
+:root[data-theme="dark"] .word-garden-sun {
+  background-color: #f4efcf;
+  box-shadow: 0 0 0 6px rgb(244 239 207 / 0.12);
+}
+.garden-sway {
+  animation: garden-sway 4s ease-in-out infinite;
+}
+.garden-grew {
+  transform-origin: 50% 90%;
+  animation: garden-grew 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes garden-sway {
+  0%,
+  100% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: rotate(2deg);
+  }
+}
+@keyframes garden-grew {
+  from {
+    transform: scale(0.35);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .garden-sway,
+  .garden-grew {
+    animation: none;
+  }
+}

@@ -27,6 +27,7 @@ import {
 import SegmentedTabs from "../components/SegmentedTabs";
 import SentencebookList from "../components/SentencebookList";
 import SentenceReviewDeck from "../components/SentenceReviewDeck";
+import WordGarden from "../components/WordGarden";
 import WordbookCard, { type CardExit } from "../components/WordbookCard";
 import ConjugationDrillSheet from "../components/ConjugationDrillSheet";
 import { isDrillableVerb } from "../lib/conjugationDrill";
@@ -150,6 +151,7 @@ function ReviewDeck({
   const startSession = useWordbookReview((s) => s.start);
   const setQueueInStore = useWordbookReview((s) => s.setQueue);
   const showFurigana = useWordbookView((s) => s.showFurigana);
+  const setMode = useWordbookView((s) => s.setMode);
   const [undo, setUndo] = useState<WordbookEntry | null>(null);
   const [graduatedWord, setGraduatedWord] = useState<string | null>(null);
   const [revealedId, setRevealedId] = useState<string | null>(null);
@@ -324,6 +326,9 @@ function ReviewDeck({
         ) : (
           next !== null && <p className="text-sm">다음 복습: {formatDueIn(next, now)}</p>
         )}
+        <button onClick={() => setMode("garden")} className="rounded-2xl bg-primary/10 px-5 py-2.5 text-primary">
+          🌱 정원 보러 가기
+        </button>
         <button onClick={() => begin(true)} className="text-sm text-info">
           그래도 더 복습하기
         </button>
@@ -784,6 +789,16 @@ function WordbookPage() {
   // 오른쪽은 카드나 표만 둔다. 좁은 화면의 순서·모양은 예전 그대로다.
   const isWide = useMediaQuery(WIDE_SCREEN_QUERY);
 
+  const startWordReview = useWordbookReview((s) => s.start);
+  // 정원의 물 주기 — 때가 된 단어로 새 세트를 연다. 식물을 골랐으면 그 단어가 첫 카드다.
+  function waterGarden(firstId?: string) {
+    const due = buildReviewQueue(studyingEntries, Date.now());
+    startWordReview(activeGroup, firstId ? [firstId, ...due.filter((id) => id !== firstId)] : due);
+    setMode("review");
+  }
+
+  // 정원은 단어 칸에만 있다. 문장 칸으로 건너가면 목록을 보여주고, 돌아오면 다시 정원이다.
+  const shownMode = tab === "sentence" && mode === "garden" ? "list" : mode;
   const modeTabs = (
     // 복습/목록은 단어 칸과 문장 칸이 같은 값을 쓴다 — 탭을 바꿔도 하던 방식 그대로.
     <SegmentedTabs
@@ -791,8 +806,9 @@ function WordbookPage() {
       options={[
         { key: "review", label: "복습" },
         { key: "list", label: "목록" },
+        ...(tab === "word" ? [{ key: "garden" as const, label: "정원" }] : []),
       ]}
-      value={mode}
+      value={shownMode}
       onChange={setMode}
     />
   );
@@ -844,7 +860,7 @@ function WordbookPage() {
 
   const content =
     tab === "sentence" ? (
-      mode === "review" ? <SentenceReviewDeck /> : <SentencebookList />
+      shownMode === "review" ? <SentenceReviewDeck /> : <SentencebookList />
     ) : mode === "review" ? (
       <ReviewDeck
         key={activeGroup}
@@ -852,6 +868,8 @@ function WordbookPage() {
         entries={studyingEntries}
         graduatedCount={graduatedInGroup}
       />
+    ) : mode === "garden" ? (
+      <WordGarden key={activeGroup} entries={filteredEntries} onWater={waterGarden} />
     ) : (
       <WordList entries={filteredEntries} />
     );

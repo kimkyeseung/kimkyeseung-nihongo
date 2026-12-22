@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import type { GardenStage } from "../lib/wordGarden";
 import type { KanaTab, ScriptMode } from "../data/gojuon";
 import type { InputScript } from "../hooks/useScriptInput";
 import type { JlptLevel } from "../types/jlpt";
@@ -110,15 +111,18 @@ export const useKanjiView = create<KanjiView>()(
 
 export const ALL_GROUP = "all";
 
+export type WordbookMode = "review" | "list" | "garden";
+
 interface WordbookView {
   /** 상단 탭 — 단어장의 단어 칸/문장 칸. */
   tab: "word" | "sentence";
-  mode: "review" | "list";
+  /** 정원은 단어 칸에만 있다 — 문장 칸은 이 값이면 목록을 보여준다. */
+  mode: WordbookMode;
   activeGroup: string;
   /** 후리가나(문장의 ruby·단어 목록의 읽기). 끄면 읽기를 스스로 떠올려 보는 연습이 된다. */
   showFurigana: boolean;
   setTab: (tab: "word" | "sentence") => void;
-  setMode: (mode: "review" | "list") => void;
+  setMode: (mode: WordbookMode) => void;
   setActiveGroup: (activeGroup: string) => void;
   setShowFurigana: (showFurigana: boolean) => void;
 }
@@ -299,6 +303,19 @@ export const useWordbookReview = create<WordbookReviewState>((set) => ({
   start: (group, queue, extra = false) =>
     set({ session: { group, queue, total: queue.length, extra } }),
   setQueue: (queue) => set((s) => (s.session ? { session: { ...s.session, queue } } : s)),
+}));
+
+/**
+ * 단어 정원을 마지막으로 봤을 때의 성장 단계 — "방금 자란 식물"을 반짝이게 하는 데만 쓴다. **메모리 전용**이다:
+ * 단계 자체는 복습 일정에서 계산하므로(lib/wordGarden.ts) 저장하면 일정과 어긋날 값이 하나 더 생길 뿐이다.
+ */
+export const useGardenSeen = create<{
+  stages: Record<string, GardenStage>;
+  see: (stages: Record<string, GardenStage>) => void;
+}>((set) => ({
+  stages: {},
+  // 그룹을 골라 본 정원에는 일부만 있으므로 합친다.
+  see: (stages) => set((s) => ({ stages: { ...s.stages, ...stages } })),
 }));
 
 interface InputScriptPrefs {
