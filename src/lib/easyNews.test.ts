@@ -13,6 +13,23 @@ describe("쉬운 일본어 답변 읽기", () => {
     expect(parseEasyNews("## 쉬운 일본어:\n選挙がありました。", SOURCE)).toEqual({ japanese: "選挙がありました。", korean: "" });
   });
 
+  it("제목을 빼먹거나 다르게 써도 읽는다", () => {
+    const want = { japanese: "スペインで選挙がありました。", korean: "스페인에서 선거가 있었습니다." };
+    for (const raw of [
+      "スペインで選挙がありました。\n\n스페인에서 선거가 있었습니다.",
+      "**쉬운 일본어**\nスペインで選挙がありました。\n**한국어**\n스페인에서 선거가 있었습니다.",
+      "쉬운 일본어: スペインで選挙がありました。\n한국어: 스페인에서 선거가 있었습니다.",
+      "네, 바꿔 드릴게요.\n### 쉬운 일본어\nスペインで選挙(선거)がありました。\n스페인에서 선거가 있었습니다.",
+    ])
+      expect(parseEasyNews(raw, SOURCE)).toEqual(want);
+    // 본문이 「日本語」로 시작해도 제목으로 보지 않는다
+    expect(parseEasyNews("日本語を学ぶ人が増えました。", SOURCE)?.japanese).toBe("日本語を学ぶ人が増えました。");
+  });
+
+  it("일본어 글에 한글이 섞이면 버린다", () => {
+    expect(parseEasyNews("### 쉬운 일본어\nスペインで선거がありました。\n党が勝ちました。", SOURCE)).toBeNull();
+  });
+
   it("형식을 어기거나 원문을 그대로 돌려주면 버린다", () => {
     expect(parseEasyNews("네, 알겠습니다! 選挙がありました。", SOURCE)).toBeNull();
     expect(parseEasyNews("### 쉬운 일본어\n스페인에서 선거가 있었어요.", SOURCE)).toBeNull();

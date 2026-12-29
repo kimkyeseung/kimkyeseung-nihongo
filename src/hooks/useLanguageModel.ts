@@ -4,7 +4,7 @@ import type {
   LanguageModelDownloadProgressEvent,
   LanguageModelSession,
 } from "../types/languageModel";
-import { isPromptApiSupported } from "../lib/languageModel";
+import { buildInitialPrompts, isPromptApiSupported } from "../lib/languageModel";
 import { fitHistory, historyBudget, type ChatTurn } from "../lib/chatHistory";
 
 /**
@@ -68,22 +68,15 @@ export function useLanguageModel(systemPrompt: string, getHistory?: () => ChatTu
         : [];
 
       setDownloadProgress(null);
+      const create = (turns: ChatTurn[]) =>
+        LanguageModel.create({ initialPrompts: buildInitialPrompts(systemPrompt, turns), monitor });
       let session: LanguageModelSession;
-      if (history.length === 0) {
-        session = await LanguageModel.create({ systemPrompt, monitor });
-      } else {
-        // 앞선 대화를 채울 때는 시스템 지시도 `initialPrompts`의 맨 앞에 넣는다 — 옛 API에서는
-        // `systemPrompt`와 `initialPrompts`의 system 역할을 같이 주면 오류였다.
-        try {
-          session = await LanguageModel.create({
-            initialPrompts: [{ role: "system", content: systemPrompt }, ...history],
-            monitor,
-          });
-        } catch {
-          // 어림이 빗나가 창을 넘겼거나(QuotaExceededError) 이 Chrome이 initialPrompts를 못
-          // 받는 경우. 맥락 없이라도 답은 하는 편이 낫다.
-          session = await LanguageModel.create({ systemPrompt, monitor });
-        }
+      try {
+        session = await create(history);
+      } catch (err) {
+        if (history.length === 0) throw err;
+        // 어림이 빗나가 창을 넘긴 경우(QuotaExceededError). 맥락 없이라도 답은 하는 편이 낫다.
+        session = await create([]);
       }
       const window_ = session.contextWindow ?? session.inputQuota;
       if (typeof window_ === "number" && window_ > 0 && Number.isFinite(window_)) {

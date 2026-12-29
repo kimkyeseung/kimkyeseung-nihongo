@@ -26,6 +26,8 @@ const NAV_ITEMS = [
   { to: "/conversation", label: "회화", icon: "💬" },
   { to: "/writing", label: "작문", icon: "✏️" },
   { to: "/teacher", label: "선생님", icon: "🧑‍🏫" },
+  // `wideOnly`: 왼쪽 사이드바(lg 이상)에만 있는 메뉴. 좁은 화면의 하단 네비는 7칸이 한계라 대문 카드로 간다.
+  { to: "/news", label: "일본 소식", icon: "📰", wideOnly: true },
 ] as const;
 
 type NavItem = (typeof NAV_ITEMS)[number];
@@ -124,7 +126,7 @@ function BottomNav() {
                 navigate(item.to);
               }
             }}
-            className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-2xl px-1 py-2 text-[11px] whitespace-nowrap sm:text-sm lg:flex-none lg:flex-row lg:gap-3 lg:px-4 lg:py-3 lg:text-base ${
+            className={`${"wideOnly" in item ? "hidden lg:flex" : "flex"} min-w-0 flex-1 flex-col items-center gap-1 rounded-2xl px-1 py-2 text-[11px] whitespace-nowrap sm:text-sm lg:flex-none lg:flex-row lg:gap-3 lg:px-4 lg:py-3 lg:text-base ${
               isActive ? "bg-primary/10 text-primary" : "text-gray-500 lg:hover:bg-gray-50"
             }`}
           >

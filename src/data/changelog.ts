@@ -10,6 +10,13 @@ export type ChangelogDay = { date: string; items: ChangeItem[] };
 
 export const CHANGELOG: ChangelogDay[] = [
   {
+    date: "2026-12-29",
+    items: [
+      { kind: "improve", text: "PC에서는 왼쪽 메뉴에서 바로 「일본 소식」으로 갈 수 있어요." },
+      { kind: "fix", text: "Chrome 내장 AI를 쓸 때 소식의 「쉬운 일본어로」가 제대로 바꾸지 못하던 것을 고쳤어요. 작문 첨삭 등 내장 AI를 쓰는 다른 기능도 정해진 형식과 말투를 더 잘 지켜요." },
+    ],
+  },
+  {
     date: "2026-12-22",
     items: [
       { kind: "new", text: "대문에서 「요즘 일본 소식」을 읽을 수 있어요. 위키백과에 실린 최근 사건에 후리가나가 붙고 단어를 누르면 뜻이 나와요. 어려우면 「쉬운 일본어로」를 눌러 보세요(AI 필요)." },

@@ -24,8 +24,10 @@ export interface LanguageModelInitialPrompt {
 }
 
 export interface LanguageModelCreateOptions {
-  systemPrompt?: string;
-  /** 세션을 만들 때 미리 넣어 둘 대화. 시스템 지시를 넣으려면 맨 앞에 `role: "system"`으로. */
+  /**
+   * 세션을 만들 때 미리 넣어 둘 대화. 시스템 지시도 여기 맨 앞에 `role: "system"`으로 넣는다.
+   * 옛 `systemPrompt` 옵션은 **일부러 선언하지 않는다** — 지금 Chrome은 오류 없이 무시한다.
+   */
   initialPrompts?: LanguageModelInitialPrompt[];
   temperature?: number;
   topK?: number;

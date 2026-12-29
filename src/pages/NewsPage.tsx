@@ -88,6 +88,7 @@ function NewsPage() {
           setJob({ text: source, preview: parseEasyNews(raw, source)?.japanese ?? "" });
         }
         if (leaked) {
+          console.warn("[소식] 지시문을 옮긴 답변", raw);
           model.resetSession();
           break;
         }

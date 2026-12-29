@@ -43,6 +43,8 @@ export function buildEasyNewsPrompt(source: string, invented: string[] = []): st
     ...(invented.length > 0
       ? [`앞에서 쓴 글에는 원문에 없는 「${invented.join("」「")}」가 들어 있었습니다. 빼고 원문의 이름과 숫자만 쓰세요.`]
       : []),
+    // 형식은 시스템 지시에도 있지만, 작은 모델은 바로 앞에 있는 말을 더 잘 지킨다.
+    "「### 쉬운 일본어」 아래에 쉬운 일본어 글을, 「### 한국어」 아래에 그 번역을 쓰세요.",
   ].join("\n");
 }
 
@@ -62,16 +64,44 @@ const clean = (text: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
-/** 형식을 어겼으면 null. 한국어가 없는 건 받아 준다(일본어가 본체다). 받는 중의 미리보기에도 쓴다. */
+/** 칸 제목. 본문이 「日本語を…」로 시작할 수 있으므로 앞의 기호(#·*·【)나 뒤의 쌍점·줄 끝이 있을 때만 제목이다. */
+const label = (names: string) =>
+  new RegExp(`^(?:[#*\\[【\\s]+(?:${names})[\\]】*\\s]*[:：]?|(?:${names})\\s*(?:[:：]|$))[*\\s]*`);
+const JA_LABEL = label("쉬운\\s*일본어|やさしい日本語|일본어|日本語");
+const KO_LABEL = label("한국어(?:\\s*(?:번역|뜻))?|번역|韓国語");
+
+/**
+ * 일본어 글을 못 찾으면 null. 한국어가 없는 건 받아 준다(일본어가 본체다). 받는 중의 미리보기에도 쓴다.
+ * 작은 모델은 제목을 자주 빼먹거나 다르게 쓴다 — 그때는 줄의 글자로 가른다(가나만 = 일본어, 한글 = 번역).
+ */
 export function parseEasyNews(raw: string, source: string): Omit<EasyNews, "invented"> | null {
-  const [, body] = raw.split(/#{1,4}\s*(?:쉬운\s*일본어|やさしい日本語)\s*:?/);
-  if (body === undefined) return null;
-  const [ja, ko = ""] = body.split(/#{1,4}\s*(?:한국어|번역)[^\n]*\n?/);
-  const japanese = clean(ja);
-  if (!KANA.test(japanese) || HANGUL.test(japanese)) return null;
+  let ja: string[] = [];
+  const ko: string[] = [];
+  let section: "ja" | "ko" | null = null;
+  for (const line of raw.split("\n")) {
+    let text = line;
+    if (JA_LABEL.test(line)) {
+      // 제목 앞에 나온 말은 인사말이다.
+      if (section === null) ja = [];
+      section = "ja";
+      text = line.replace(JA_LABEL, "");
+    } else if (KO_LABEL.test(line)) {
+      section = "ko";
+      text = line.replace(KO_LABEL, "");
+    }
+    if (section !== "ko") text = text.replace(/[(（][^()（）]*[\uac00-\ud7a3][^()（）]*[)）]/g, "");
+    if (!text.trim()) continue;
+    if (section === "ko") ko.push(text);
+    else if (!HANGUL.test(text)) ja.push(text);
+    // 일본어 글 안에 한글이 섞였으면 그 줄만 빼지 않는다 — 말이 빠진 소식이 된다.
+    else if (section === "ja" && KANA.test(text)) return null;
+    else if (ja.length > 0) ko.push(text);
+  }
+  const japanese = clean(ja.join("\n"));
+  if (!KANA.test(japanese)) return null;
   // 원문을 그대로 돌려준 것은 바꾼 게 아니다.
   if (japanese === clean(source)) return null;
-  const korean = clean(ko);
+  const korean = clean(ko.join("\n"));
   return { japanese, korean: HANGUL.test(korean) ? korean : "" };
 }
 

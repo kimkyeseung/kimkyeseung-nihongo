@@ -168,6 +168,8 @@ WebGPU에서 돌리는 Gemma 4. Chrome 전용 앱이 아니다("AI 안내 흐름
 
   - 단어 정원(`wordGarden`) — 단계가 목록의 외운 단어·졸업과 어긋나도 화면에는 그럴듯한 꽃이 핀다.
 
+  - 내장 AI에 시스템 지시 넘기기(`languageModel`의 `buildInitialPrompts`) — 빠져도 오류 없이 모델이 지시 없이 답한다.
+
   같은 성격의 코드를 만들면 여기에 테스트를 추가할 것.
   (`scriptPreference`, `kanjiQuiz`가 다음 후보다.)
 - React 컴포넌트 테스트는 아직 없다(jsdom·testing-library를 들이지 않았다).
@@ -768,6 +770,10 @@ scripts/seo/       빌드 끝에 검색엔진용 한자 페이지·sitemap.xml·
     같이 동기로 알 수 있는 것만 담고 `path`를 아예 갖고 있지 않다 — 타입으로 오용을 막는다.
   - 훅은 확정 전에 `null`을 준다. **null일 때 아무것도 단정하지 말 것** — 동기 정보로 먼저
     그렸다가 뒤집으면 잘못된 안내가 한 번 번쩍인다.
+  - **시스템 지시는 `create({ initialPrompts: [{ role: "system" }] })`로만 넘긴다 (실제로 겪은 버그).** 옛 `systemPrompt`
+    옵션은 지금 Chromium이 **오류 없이 무시한다**(Chromium 156에서 `create`에 Proxy를 넘겨 읽는 키를 봤다). 모델이 형식 지시를
+    못 받아 소식의 「쉬운 일본어로」가 늘 형식 검사에서 버려졌고, 작문·번역·연습문제도 지시 없이 돌고 있었다.
+    `buildInitialPrompts`(`languageModel.ts`)를 쓸 것.
   - `"downloadable"`·`"downloading"`은 **쓸 수 있는 것으로 본다**(브라우저가 알아서 받는다).
     `"unavailable"`만 못 쓰는 상태다.
 - **LLM 페이지는 `"unsupported"`와 `"unavailable"`을 **둘 다** 처리해야 한다.** 예전엔
@@ -934,7 +940,7 @@ scripts/seo/       빌드 끝에 검색엔진용 한자 페이지·sitemap.xml·
 - **「쉬운 일본어로」만 AI를 쓴다**(핵심 규칙의 "생성형 작업"). 원문을 대신하지 않고 늘 원문 아래에 "AI가 쓴 글"이라고 적어 보여준다. 숫자·
   가타카나 이름·영문이 원문에 없으면(`findInvented`) 틀린 말을 알려주며 한 번 더 시키고, 그래도 남으면 ⚠️로 알린다. 한자 이름이 바뀌거나
   누가 누구에게 했는지가 뒤집힌 것은 못 잡는다. 유출 기준에는 답변 모양·예시를 뺀 `EASY_NEWS_LEAK_REFERENCE`만 넘긴다.
-- 목록·쉬운 글은 메모리 전용(`newsStore`)이다. 입구는 대문 카드(하단 네비·헤더 밖). XP는 없다(문장·단어를 담으면 그쪽이 준다).
+- 목록·쉬운 글은 메모리 전용(`newsStore`)이다. 입구는 대문 카드와 **넓은 화면(lg 이상)의 왼쪽 사이드바**(사용자 요청 — `NAV_ITEMS`의 `wideOnly`)다. 좁은 화면의 하단 네비에는 안 나온다(7칸이 한계). XP는 없다(문장·단어를 담으면 그쪽이 준다).
 - **실제 모델의 답변 품질은 확인하지 못했다.**
 
 ## 단어 정원 (`WordGarden` / `GardenPlant` / `wordGarden.ts`) 구현 노트
