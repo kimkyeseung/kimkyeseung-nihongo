@@ -3,11 +3,13 @@ import { Link } from "react-router-dom";
 import ClickableSentence from "../components/ClickableSentence";
 import GemmaEngineNotice from "../components/GemmaEngineNotice";
 import LoadingMascot from "../components/LoadingMascot";
+import MarkdownAnswer from "../components/MarkdownAnswer";
 import PromptApiTroubleshootDialog from "../components/PromptApiTroubleshootDialog";
 import PromptApiUnsupportedNotice from "../components/PromptApiUnsupportedNotice";
 import SentenceActions from "../components/SentenceActions";
 import SentenceGrammar from "../components/SentenceGrammar";
 import { useAiModel } from "../hooks/useAiModel";
+import { useCurriculum } from "../hooks/useCurriculumPlan";
 import { usePromptApiTroubleshoot } from "../hooks/usePromptApiTroubleshoot";
 import { useSentenceDialogs } from "../hooks/useSentenceDialogs";
 import { dictionary } from "../lib/dictionary";
@@ -20,7 +22,15 @@ import {
   type EasyNews,
 } from "../lib/easyNews";
 import { NEWS_SOURCE_URL, wikipediaUrl, type NewsItem } from "../lib/japanNews";
-import { looksLikePromptLeak } from "../lib/promptSafety";
+import {
+  buildNewsExplainPrompt,
+  NEWS_EXPLAIN_LEAK_REFERENCE,
+  NEWS_EXPLAIN_SYSTEM_PROMPT,
+  parseNewsExplanation,
+  type NewsExplanation,
+} from "../lib/newsExplain";
+import { looksLikePromptLeak, looksOffRole } from "../lib/promptSafety";
+import { buildTeacherGrounding } from "../lib/teacherGrounding";
 import { useNewsStore } from "../stores/newsStore";
 
 const isDictionaryWord = (word: string) => dictionary.some((e) => e.word === word);
@@ -28,9 +38,12 @@ const isDictionaryWord = (word: string) => dictionary.some((e) => e.word === wor
 /** 원문에 없는 말이 섞이면 한 번 더 시킨다. */
 const MAX_ATTEMPTS = 2;
 
+type JobKind = "easy" | "explain";
+const FEATURE_NAME: Record<JobKind, string> = { easy: "쉬운 일본어로 바꾸기", explain: "해석·설명" };
+
 /**
  * 요즘 일본 소식(`/news`) — 위키백과 대문의 「최근 사건」을 후리가나·단어 탭과 함께 읽는다. 원문 읽기에는 AI가 필요 없고,
- * 「쉬운 일본어로」만 온디바이스 AI를 쓴다. AI가 쓴 글은 언제나 원문 아래에 둔다 — 원문을 대신하지 않는다.
+ * 「해석·설명」과 「쉬운 일본어로」만 온디바이스 AI를 쓴다. AI가 쓴 글은 언제나 원문 아래에 둔다 — 원문을 대신하지 않는다.
  */
 function NewsPage() {
   const feed = useNewsStore((s) => s.feed);
@@ -38,13 +51,17 @@ function NewsPage() {
   const load = useNewsStore((s) => s.load);
   const easyByText = useNewsStore((s) => s.easy);
   const setEasy = useNewsStore((s) => s.setEasy);
+  const explainedByText = useNewsStore((s) => s.explained);
+  const setExplained = useNewsStore((s) => s.setExplained);
   const model = useAiModel(EASY_NEWS_SYSTEM_PROMPT);
+  const explainModel = useAiModel(NEWS_EXPLAIN_SYSTEM_PROMPT);
+  const curriculum = useCurriculum();
   const { troubleshootError, reportError, dismissTroubleshoot } = usePromptApiTroubleshoot();
   const { handlers, dialogs } = useSentenceDialogs("news");
-  const [job, setJob] = useState<{ text: string; preview: string } | null>(null);
+  const [job, setJob] = useState<{ kind: JobKind; text: string; preview: string } | null>(null);
   const [failedText, setFailedText] = useState<string | null>(null);
   /** AI를 못 쓰는 브라우저에서 버튼을 누른 소식 — 그 자리에 이유를 보여준다. */
-  const [noticeText, setNoticeText] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ kind: JobKind; text: string } | null>(null);
   // 페이지를 떠나면 세션이 사라져 받던 답변이 오류로 끝난다. 그건 고장이 아니라 떠난 것이다.
   const aliveRef = useRef(true);
 
@@ -56,21 +73,59 @@ function NewsPage() {
     };
   }, [load]);
 
+  const feature = FEATURE_NAME[notice?.kind ?? "easy"];
   const aiNotice =
     model.engine === "gemma4" && (model.status === "model-missing" || model.status === "unsupported") ? (
-      <GemmaEngineNotice reason={model.status} feature="쉬운 일본어로 바꾸기" />
+      <GemmaEngineNotice reason={model.status} feature={feature} />
     ) : model.status === "unsupported" || model.status === "unavailable" ? (
-      <PromptApiUnsupportedNotice feature="쉬운 일본어로 바꾸기" />
+      <PromptApiUnsupportedNotice feature={feature} />
     ) : null;
 
-  async function makeEasy(source: string) {
-    if (job || model.status === "checking") return;
+  /** 지금 시작해도 되는가. AI를 못 쓰면 그 소식 자리에 이유를 펼친다(같은 버튼을 또 누르면 접는다). */
+  function begin(kind: JobKind, source: string): boolean {
+    if (job || model.status === "checking") return false;
     if (aiNotice) {
-      setNoticeText(noticeText === source ? null : source);
-      return;
+      setNotice(notice?.kind === kind && notice.text === source ? null : { kind, text: source });
+      return false;
     }
     setFailedText(null);
-    setJob({ text: source, preview: "" });
+    setJob({ kind, text: source, preview: "" });
+    return true;
+  }
+
+  async function explain(source: string) {
+    if (!begin("explain", source)) return;
+    try {
+      explainModel.resetSession();
+      const prompt = buildNewsExplainPrompt(source, buildTeacherGrounding([source], curriculum));
+      let raw = "";
+      let derailed = false;
+      for await (const chunk of explainModel.promptStreaming(prompt)) {
+        if (!aliveRef.current) return;
+        raw += chunk;
+        if (looksLikePromptLeak(raw, NEWS_EXPLAIN_LEAK_REFERENCE) || looksOffRole(raw, "teacher")) {
+          derailed = true;
+          break;
+        }
+        setJob({ kind: "explain", text: source, preview: raw });
+      }
+      if (!aliveRef.current) return;
+      explainModel.resetSession();
+      const parsed = derailed ? null : parseNewsExplanation(raw, source);
+      if (parsed) setExplained(source, parsed);
+      else {
+        console.warn("[소식] 쓸 수 없는 해석", raw);
+        setFailedText(source);
+      }
+    } catch (err) {
+      if (aliveRef.current) reportError(err);
+    } finally {
+      if (aliveRef.current) setJob(null);
+    }
+  }
+
+  async function makeEasy(source: string) {
+    if (!begin("easy", source)) return;
     let best: EasyNews | null = null;
     try {
       for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
@@ -85,7 +140,7 @@ function NewsPage() {
             leaked = true;
             break;
           }
-          setJob({ text: source, preview: parseEasyNews(raw, source)?.japanese ?? "" });
+          setJob({ kind: "easy", text: source, preview: parseEasyNews(raw, source)?.japanese ?? "" });
         }
         if (leaked) {
           console.warn("[소식] 지시문을 옮긴 답변", raw);
@@ -112,6 +167,8 @@ function NewsPage() {
       if (aliveRef.current) setJob(null);
     }
   }
+
+  const { busyLabel, downloadProgress } = job?.kind === "explain" ? explainModel : model;
 
   return (
     <div className="mx-auto w-full max-w-3xl p-4 sm:p-6">
@@ -146,28 +203,37 @@ function NewsPage() {
             item={item}
             easy={easyByText[item.text]}
             handlers={handlers}
+            explanation={job?.kind === "explain" && job.text === item.text ? undefined : explainedByText[item.text]}
             onMakeEasy={() => void makeEasy(item.text)}
+            onExplain={() => void explain(item.text)}
             disabled={job !== null || model.status === "checking"}
           >
             {job?.text === item.text && (
               <div className="mt-3 rounded-2xl bg-primary/5 p-3">
                 {/* 받는 중에는 글자만 — 반 토막 단어는 눌러도 의미가 없다. */}
-                {job.preview && <p className="mb-2 font-ja text-lg text-gray-500">{job.preview}</p>}
+                {job.preview &&
+                  (job.kind === "explain" ? (
+                    <div className="mb-3">
+                      <MarkdownAnswer text={job.preview} scope="news-explain-preview" isStreaming />
+                    </div>
+                  ) : (
+                    <p className="mb-2 font-ja text-lg text-gray-500">{job.preview}</p>
+                  ))}
                 <LoadingMascot
                   label={
-                    model.downloadProgress !== null
-                      ? `AI 모델을 받는 중... ${Math.round(model.downloadProgress * 100)}%`
-                      : (model.busyLabel ?? "쉬운 일본어로 바꾸는 중...")
+                    downloadProgress !== null
+                      ? `AI 모델을 받는 중... ${Math.round(downloadProgress * 100)}%`
+                      : (busyLabel ?? (job.kind === "explain" ? "해석하고 설명을 쓰는 중..." : "쉬운 일본어로 바꾸는 중..."))
                   }
                 />
               </div>
             )}
             {failedText === item.text && (
               <p className="mt-3 rounded-2xl bg-gray-50 p-3 text-sm text-gray-500">
-                이번에는 제대로 바꾸지 못했어요. 한 번 더 눌러 보세요.
+                이번에는 제대로 만들지 못했어요. 한 번 더 눌러 보세요.
               </p>
             )}
-            {noticeText === item.text && <div className="-mx-4">{aiNotice}</div>}
+            {notice?.text === item.text && <div className="-mx-4">{aiNotice}</div>}
           </NewsCard>
         ))}
       </ul>
@@ -203,19 +269,24 @@ function NewsPage() {
 function NewsCard({
   item,
   easy,
+  explanation,
   handlers,
   onMakeEasy,
+  onExplain,
   disabled,
   children,
 }: {
   item: NewsItem;
   easy: EasyNews | undefined;
+  explanation: NewsExplanation | undefined;
   handlers: ReturnType<typeof useSentenceDialogs>["handlers"];
   onMakeEasy: () => void;
+  onExplain: () => void;
   disabled: boolean;
   children: React.ReactNode;
 }) {
   const [showKorean, setShowKorean] = useState(false);
+  const [showExplanation, setShowExplanation] = useState(true);
   const [showArticles, setShowArticles] = useState(false);
 
   return (
@@ -249,9 +320,38 @@ function NewsCard({
         </div>
       )}
 
+      {explanation && showExplanation && (
+        <div className="mt-3 rounded-2xl bg-info/5 p-3">
+          <p className="mb-2 text-xs text-gray-500">🔍 해석·설명 · AI가 쓴 글이라 틀릴 수 있어요</p>
+          <MarkdownAnswer text={explanation.markdown} scope={`news-explain:${item.text}`} />
+          {explanation.invented.length > 0 && (
+            <p className="mt-2 rounded-xl bg-warning/15 px-3 py-2 text-xs text-gray-700">
+              ⚠️ 해석에 원문에 없는 숫자가 있어요: {explanation.invented.join(", ")}. 원문과 견줘 보세요.
+            </p>
+          )}
+          <button onClick={onExplain} disabled={disabled} className="mt-2 py-1 text-sm text-info disabled:opacity-40">
+            다시 설명받기
+          </button>
+        </div>
+      )}
+
       {children}
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button
+          onClick={() => {
+            if (explanation) setShowExplanation((v) => !v);
+            else {
+              setShowExplanation(true);
+              onExplain();
+            }
+          }}
+          disabled={!explanation && disabled}
+          aria-expanded={explanation ? showExplanation : undefined}
+          className="rounded-full bg-info/10 px-4 py-2 text-sm text-info disabled:opacity-40"
+        >
+          🔍 해석·설명{explanation ? (showExplanation ? " ▲" : " ▼") : ""}
+        </button>
         <button
           onClick={onMakeEasy}
           disabled={disabled}

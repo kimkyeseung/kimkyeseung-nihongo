@@ -12,6 +12,7 @@ export const CHANGELOG: ChangelogDay[] = [
   {
     date: "2026-12-29",
     items: [
+      { kind: "new", text: "일본 소식마다 「해석·설명」 버튼이 생겼어요. 한국어 해석과 핵심 단어, 문장 풀이가 소식 바로 아래에 펼쳐져요(AI 필요)." },
       { kind: "improve", text: "PC에서는 왼쪽 메뉴에서 바로 「일본 소식」으로 갈 수 있어요." },
       { kind: "fix", text: "Chrome 내장 AI를 쓸 때 소식의 「쉬운 일본어로」가 제대로 바꾸지 못하던 것을 고쳤어요. 작문 첨삭 등 내장 AI를 쓰는 다른 기능도 정해진 형식과 말투를 더 잘 지켜요." },
     ],
