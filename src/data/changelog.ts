@@ -10,6 +10,12 @@ export type ChangelogDay = { date: string; items: ChangeItem[] };
 
 export const CHANGELOG: ChangelogDay[] = [
   {
+    date: "2026-12-30",
+    items: [
+      { kind: "fix", text: "한자 단어 옆의 한국 한자음을 바로잡았어요. 規則이 「규즉」, 医療가 「예료」, 年金이 「년금」으로 나오던 것이 이제 「규칙」·「의료」·「연금」으로 나와요." },
+    ],
+  },
+  {
     date: "2026-12-29",
     items: [
       { kind: "new", text: "일본 소식마다 「해석·설명」 버튼이 생겼어요. 한국어 해석과 핵심 단어, 문장 풀이가 소식 바로 아래에 펼쳐져요(AI 필요)." },

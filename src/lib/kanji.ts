@@ -1,5 +1,6 @@
 import kanjiData from "../data/kanji.json";
 import kanjiHun from "../data/kanji-hun.json";
+import { koreanWordReading } from "./koreanWordReading";
 import type { KanjiEntry, KanjiHun } from "../types/kanji";
 import type { JlptLevel } from "../types/jlpt";
 
@@ -36,7 +37,8 @@ export function kanjiInText(text: string): KanjiEntry[] {
 // 단어를 이루는 글자가 전부 (한글 한자음을 아는) 한자일 때만 한자음 조합을 반환한다.
 // 食べる처럼 가나가 섞인 고유어 형태는 한자어 독음 개념이 성립하지 않으므로 null.
 export function getKoreanReadingForWord(word: string): string | null {
-  const readings = [...word].map((ch) => kanjiByChar.get(ch)?.koreanReading[0]);
-  if (readings.some((r) => !r)) return null;
-  return readings.join("");
+  return koreanWordReading(word, (ch) => {
+    const entry = kanjiByChar.get(ch);
+    return entry?.koreanMeaning?.hun[0]?.[1] ?? entry?.koreanReading[0];
+  });
 }

@@ -148,6 +148,8 @@ WebGPU에서 돌리는 Gemma 4. Chrome 전용 앱이 아니다("AI 안내 흐름
   - 한자 훈음(`kanjiHun.test.ts` — `kanji-hun.json`) — 손으로 쓴 데이터라 줄이 하나 밀려도(水 줄에 "불 화") 화면은 그럴듯하다.
     음을 KANJIDIC2 한국 한자음과 대조하고, 어긋나도 되는 글자(台·楽·予·担·胆·唇·斉 — 신자체가 합친 글자, 壊 — KANJIDIC2 오기)는 이유와 함께 목록에 둔다.
 
+  - 단어의 한국 한자음(`koreanWordReading`) — 틀려도 그럴듯한 한글이 뜬다. 規則이 「규즉」, 医療가 「예료」로 나왔다(사용자 보고).
+
   - 설정값 검사(`appSettings`의 `sanitizeSettings`/`resolveLook`) — 백업 파일에서 돌아오는 값이라, 새면 CSS 변수·글꼴 주소에
     아무 문자열이 들어가거나 복습 기준이 0일이 되어 단어가 한꺼번에 졸업해도 화면은 조용하다.
 
@@ -2234,6 +2236,9 @@ index.html의 viewport에 `interactive-widget=resizes-content`도 넣었다(Andr
   참고). `KanjiDetailSheet`에서 음독/훈독 옆에 표시한다. 새로 한자 관련 다국어 표기가 필요해지면
   `readingMeaning.groups[0].readings`에서 `type`으로 먼저 걸러지는지 확인할 것(예: `pinyin`,
   `vietnam`도 이미 캐시에 있다).
+  - **단어의 한자음은 `getKoreanReadingForWord`(`koreanWordReading.ts`)로만 만들 것** — `koreanReading[0]`을 이어 붙이면 규즉이 된다
+    (KANJIDIC2의 순서는 흔한 음 순이 아니다). 훈음의 대표 음 → 두음법칙(첫머리 + 네 글자 단어의 셋째 글자) → 률·렬/율·열 → 不의 불/부
+    순으로 계산하고, 단어마다 음이 갈리는 글자(楽·画·便·復…)는 `WORD_SOUNDS`에 손으로 적는다. 틀렸다는 보고가 오면 거기와 테스트에 더할 것.
 - **한자 따라 쓰기**(`KanjiWritingPad` / `kanjiWriting.ts`): 한자 상세 시트의 `획순 보기 | ✍️ 따라 쓰기`
   탭. 획을 하나씩 그으면 KanjiVG 필순과 대조해 **모양·방향·순서**를 채점한다(LLM 없음). 맞은 획은
   그은 선 대신 **정답 획으로 바꿔 그린다**(삐뚤빼뚤한 선이 쌓이면 다음 획 자리를 가늠하기 어렵다).
